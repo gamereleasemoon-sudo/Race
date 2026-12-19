@@ -4,12 +4,22 @@ A small racing game prototype written in C++26, using C++ modules.
 
 ## Build
 
-The included Makefile uses GCC's `-std=c++26 -fmodules-ts` flags.
+The native build uses GCC's `-std=c++26 -fmodules-ts` flags.
 
 ```sh
 make
 ./build/race
 ```
+
+## WebAssembly
+
+The Wasm target requires Emscripten with Clang 24 or a compatible newer toolchain.
+
+```sh
+make wasm
+```
+
+This generates `build/wasm/race.html`, `build/wasm/race.js`, and `build/wasm/race.wasm` locally.
 
 ## Play
 

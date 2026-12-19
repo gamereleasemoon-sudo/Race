@@ -20,19 +20,32 @@ Other platforms can host the same C++ core the same way.
 The raw Wasm build requires LLVM/Clang 23 or newer with Wasm support and `wasm-ld` (verified with
 Clang 23.1.8). It uses no third-party libraries or generated JavaScript glue.
 
-With `clang++` and `wasm-ld` on `PATH`:
+On Debian 12/13 and Ubuntu 22.04/24.04, install the required tools with:
 
 ```sh
-cmake -S . -B build -G Ninja
-cmake --build build --target wasm
+bash tools/install_clang.sh
 ```
 
-If they are not on `PATH`, set `RACE_WASM_CXX` and `RACE_WASM_LD` when configuring CMake.
+The installer uses the signed LLVM apt repository and requires root or `sudo`. Set `LLVM_VERSION`
+to override the default version 23.
 
-This generates `build/wasm/race.wasm` and `build/wasm/race.html` locally. Serve the `build/wasm`
-directory over HTTP and open `race.html` in a browser. The HTML harness uses only the browser's
-native `WebAssembly` and canvas APIs, with a `requestAnimationFrame` game loop and held-key
-keyboard controls (arrow keys or WASD, `R` to restart).
+Build the Wasm and generate a self-contained local HTML file with:
+
+```sh
+cmake -S . -B build -G Ninja \
+  -DRACE_WASM_CXX=/usr/bin/clang++-23 \
+  -DRACE_WASM_LD=/usr/bin/wasm-ld-23
+cmake --build build --target wasm
+python3 tools/embed_wasm.py
+```
+
+If the tools are installed elsewhere, set `RACE_WASM_CXX` and `RACE_WASM_LD` when configuring CMake.
+
+This generates `build/wasm/race.wasm`, `build/wasm/race.html`, and `build/wasm/race-embedded.html`.
+Serve the `build/wasm` directory over HTTP to use `race.html` with `race.wasm`, or open
+`race-embedded.html` directly for local use. The HTML harness uses only the browser's native
+`WebAssembly` and canvas APIs, with a `requestAnimationFrame` game loop and held-key keyboard
+controls (arrow keys or WASD, `R` to restart).
 
 ## Game rules
 

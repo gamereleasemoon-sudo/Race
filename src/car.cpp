@@ -2,50 +2,85 @@ export module race.car;
 
 import race.track;
 
+namespace race::detail {
+
+constexpr double accelerate_rate = 14.0;
+constexpr double brake_rate = 24.0;
+constexpr double coast_drag = 3.0;
+constexpr double grass_drag = 18.0;
+constexpr double steer_factor = 0.15;
+constexpr double grass_fraction = 0.12;
+
+}
+
 export namespace race {
 
 struct Car {
-    Track track;
     double max_speed;
     double speed;
-    double position;
+    double distance;
+    double offset;
 };
 
-constexpr Car make_car(Track track, double max_speed) {
-    return Car{track, max_speed, 0.0, 0.0};
+constexpr Car make_car(double max_speed) {
+    return Car{max_speed, 0.0, 0.0, 0.0};
 }
 
-void car_accelerate(Car* car, double amount) {
-    const double next = car->speed + amount;
+void car_accelerate(Car* car, double dt) {
+    const double next = car->speed + detail::accelerate_rate * dt;
     car->speed = next < car->max_speed ? next : car->max_speed;
 }
 
-void car_brake(Car* car) {
-    const double next = car->speed - 0.20;
+void car_brake(Car* car, double dt) {
+    const double next = car->speed - detail::brake_rate * dt;
     car->speed = next > 0.0 ? next : 0.0;
 }
 
-void car_coast(Car* car) {
-    const double next = car->speed - 0.05;
+void car_coast(Car* car, double dt) {
+    const double next = car->speed - detail::coast_drag * dt;
     car->speed = next > 0.0 ? next : 0.0;
 }
 
-void car_update(Car* car) {
-    const double next = car->position + car->speed;
-    car->position = next < car->track.length ? next : car->track.length;
+void car_steer(Car* car, int direction, Track track, double dt) {
+    const double limit = track.curve_amplitude + track.width / 2.0;
+    const double next = car->offset + direction * car->speed * detail::steer_factor * dt;
+    if (next < -limit) {
+        car->offset = -limit;
+    } else if (next > limit) {
+        car->offset = limit;
+    } else {
+        car->offset = next;
+    }
+}
+
+bool car_on_grass(const Car* car, Track track) {
+    const double center = track_center(track, car->distance);
+    const double margin = track.width * detail::grass_fraction;
+    const double edge = track.width / 2.0 - margin;
+    return car->offset < center - edge || car->offset > center + edge;
+}
+
+void car_update(Car* car, Track track, double dt) {
+    if (car_on_grass(car, track)) {
+        const double next = car->speed - detail::grass_drag * dt;
+        car->speed = next > 0.0 ? next : 0.0;
+    }
+    const double next = car->distance + car->speed * dt;
+    car->distance = next < track.length ? next : track.length;
 }
 
 void car_reset(Car* car) {
     car->speed = 0.0;
-    car->position = 0.0;
+    car->distance = 0.0;
+    car->offset = 0.0;
 }
 
-bool car_finished(const Car* car) {
-    return car->position >= car->track.length;
+bool car_finished(const Car* car, Track track) {
+    return car->distance >= track.length;
 }
 
-double car_progress(const Car* car) {
-    return car->position / car->track.length;
+double car_progress(const Car* car, Track track) {
+    return car->distance / track.length;
 }
 
 double car_speed(const Car* car) {

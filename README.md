@@ -46,6 +46,10 @@ directory over HTTP and open `race.html` in a browser. The HTML harness uses onl
 native `WebAssembly` and canvas APIs, with a `requestAnimationFrame` game loop and held-key
 keyboard controls (arrow keys or WASD, `R` to restart).
 
+## Play in a browser without building
+
+`docs/index.html` is a self-contained web version of the game: plain JavaScript, no build step, with on-screen touch buttons and keyboard controls. With GitHub Pages enabled it is published at https://gamereleasemoon-sudo.github.io/Race/ and can be opened on any phone or computer browser.
+
 ## Game rules
 
 - The track is 500 units long and 4 units wide; both cars start in the middle.

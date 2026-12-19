@@ -82,7 +82,7 @@ set(RACE_WASM_OBJECTS
 
 add_custom_command(
     OUTPUT "${RACE_WASM_DIR}/race.wasm"
-    COMMAND "${RACE_WASM_LD}" --no-entry --export-memory --export=race_init --export=race_step --export=race_status --export=race_track_length --export=race_track_width --export=race_player_offset --export=race_player_progress --export=race_player_speed --export=race_cpu_offset --export=race_cpu_progress --export=race_cpu_speed ${RACE_WASM_OBJECTS} -o "${RACE_WASM_DIR}/race.wasm"
+    COMMAND "${RACE_WASM_LD}" --no-entry --export-memory --export=race_init --export=race_step --export=race_status --export=race_track_length --export=race_track_width --export=race_track_amplitude --export=race_track_center --export=race_player_offset --export=race_player_progress --export=race_player_speed --export=race_cpu_offset --export=race_cpu_progress --export=race_cpu_speed ${RACE_WASM_OBJECTS} -o "${RACE_WASM_DIR}/race.wasm"
     DEPENDS ${RACE_WASM_OBJECTS}
     WORKING_DIRECTORY "${RACE_WASM_DIR}"
     COMMENT "Linking the raw Wasm module"

@@ -24,9 +24,13 @@ constexpr int status_racing = 0;
 constexpr int status_player_wins = 1;
 constexpr int status_cpu_wins = 2;
 
+constexpr double cpu_lane_offset = 1.0;
+
 constexpr Game make_game() {
     const Track track = make_track();
-    return Game{track, make_car(32.0, track), make_car(30.0, track), Input{false, false, false, false}, status_racing};
+    Game game{track, make_car(32.0), make_car(30.0), Input{false, false, false, false}, status_racing};
+    game.cpu.offset = track_center(track, 0.0) + cpu_lane_offset;
+    return game;
 }
 
 void game_set_input(Game* game, Input input);
@@ -54,11 +58,18 @@ double game_cpu_offset(const Game* game);
 namespace race::detail {
 
 race::Input cpu_input(const race::Game* game) {
-    const double phase = game->cpu.distance / 80.0;
-    const long whole = static_cast<long>(phase);
-    const double frac = phase - static_cast<double>(whole);
-    const double triangle = frac < 0.5 ? frac * 2.0 : 2.0 - frac * 2.0;
-    const double target = game->track.width * (0.2 + 0.6 * triangle);
+    const double center = race::track_center(game->track, game->cpu.distance);
+    double target = center + race::cpu_lane_offset;
+
+    const double gap = game->player.distance - game->cpu.distance;
+    const bool alongside = gap > -3.0 && gap < 3.0;
+    double lane_delta = game->player.offset - (center + race::cpu_lane_offset);
+    if (lane_delta < 0.0) {
+        lane_delta = -lane_delta;
+    }
+    if (alongside && lane_delta < 1.0) {
+        target = center - race::cpu_lane_offset;
+    }
 
     race::Input input{false, false, false, false};
     if (game->cpu.offset < target - 0.05) {
@@ -114,8 +125,9 @@ void game_update(Game* game, double dt) {
 }
 
 void game_reset(Game* game) {
-    car_reset(&game->player, game->track);
-    car_reset(&game->cpu, game->track);
+    car_reset(&game->player);
+    car_reset(&game->cpu);
+    game->cpu.offset = track_center(game->track, 0.0) + cpu_lane_offset;
     game->input = Input{false, false, false, false};
     game->status = status_racing;
 }

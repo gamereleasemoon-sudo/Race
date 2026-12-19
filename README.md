@@ -1,8 +1,8 @@
 # Race
 
 A small real-time 2D racing game prototype written in C++26, using C++ modules and plain structs.
-Two cars race along a track: accelerate, brake, and steer to stay on the road — driving onto the
-grass slows you down. The first car to the finish line wins.
+Two cars race along a curving track: accelerate, brake, and steer to follow the S-bends — driving
+onto the grass slows you down. The first car to the finish line wins.
 
 The same game core runs natively in the terminal and in the browser as raw WebAssembly rendered
 on a canvas, with no third-party libraries.
@@ -52,8 +52,10 @@ keyboard controls (arrow keys or WASD, `R` to restart).
 
 ## Game rules
 
-- The track is 500 units long and 4 units wide; both cars start in the middle.
+- The track is 500 units long and 4 units wide, with S-bends that shift the road center by up to
+  3 units either way (wavelength 250 units). Both cars start at the beginning.
 - The player's car has a slightly higher top speed than the CPU's.
 - Steering authority grows with speed; the outer edges of the track are grass and heavily
-  decelerate any car on them.
+  decelerate any car on them. You must steer to follow the curves or drift onto the grass.
+- The CPU keeps to its lane and pulls out to overtake when you block it.
 - The race ends when the first car reaches the finish line.

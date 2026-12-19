@@ -20,7 +20,7 @@
   </div>
   <canvas id="screen" width="480" height="640"></canvas>
   <p id="status">Loading WebAssembly…</p>
-  <p class="keys">Hold Up/W to accelerate, Down/S to brake, Left/Right or A/D to steer. Stay on the track: grass slows you down. R restarts.</p>
+  <p class="keys">Hold Up/W to accelerate, Down/S to brake, Left/Right or A/D to steer. The road curves — steer to follow it. Grass slows you down. R restarts.</p>
   <script>
     const canvas = document.querySelector('#screen');
     const ctx = canvas.getContext('2d');
@@ -37,7 +37,7 @@
     };
     const held = new Set();
     let race = null;
-    let trackWidth = 4;
+    let trackLength = 500, trackWidth = 4, trackAmplitude = 3;
 
     addEventListener('keydown', event => {
       if (event.code === 'KeyR' && race) {
@@ -67,41 +67,64 @@
 
     function render() {
       const W = canvas.width, H = canvas.height;
-      const trackW = 220;
+      const trackW = 260;
       const trackX = (W - trackW) / 2;
+      const halfRange = trackAmplitude + trackWidth / 2;
+      const sx = worldX => trackX + (worldX + halfRange) / (2 * halfRange) * trackW;
+      const progressAtY = y => Math.min(1, Math.max(0, (H - 30 - y) / (H - 70)));
+      const centerAt = p => race.exports.race_track_center(p * trackLength);
 
       ctx.fillStyle = '#1d3a1d';
       ctx.fillRect(0, 0, W, H);
+
+      ctx.beginPath();
+      for (let y = 0; y <= H; y += 8) {
+        const x = sx(centerAt(progressAtY(y)) - trackWidth / 2);
+        if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      for (let y = H; y >= 0; y -= 8) {
+        ctx.lineTo(sx(centerAt(progressAtY(y)) + trackWidth / 2), y);
+      }
+      ctx.closePath();
       ctx.fillStyle = '#555';
-      ctx.fillRect(trackX, 0, trackW, H);
+      ctx.fill();
 
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(trackX, 0); ctx.lineTo(trackX, H);
-      ctx.moveTo(trackX + trackW, 0); ctx.lineTo(trackX + trackW, H);
-      ctx.stroke();
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        for (let y = 0; y <= H; y += 8) {
+          const x = sx(centerAt(progressAtY(y)) + side * trackWidth / 2);
+          if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
 
       ctx.strokeStyle = '#ccc';
       ctx.lineWidth = 2;
       ctx.setLineDash([12, 12]);
       ctx.beginPath();
-      ctx.moveTo(W / 2, 24); ctx.lineTo(W / 2, H);
+      for (let y = 0; y <= H; y += 8) {
+        const x = sx(centerAt(progressAtY(y)));
+        if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
       ctx.stroke();
       ctx.setLineDash([]);
 
+      const finishCenter = centerAt(1);
+      const finishLeft = sx(finishCenter - trackWidth / 2);
+      const finishW = sx(finishCenter + trackWidth / 2) - finishLeft;
       for (let i = 0; i < 10; i++) {
         for (let j = 0; j < 2; j++) {
           ctx.fillStyle = (i + j) % 2 ? '#000' : '#fff';
-          ctx.fillRect(trackX + i * trackW / 10, j * 10, trackW / 10, 10);
+          ctx.fillRect(finishLeft + i * finishW / 10, j * 10, finishW / 10, 10);
         }
       }
 
       if (!race) return;
       const toY = p => H - 30 - p * (H - 70);
-      const toX = o => trackX + (o / trackWidth) * trackW;
-      drawCar(toX(race.exports.race_cpu_offset()), toY(race.exports.race_cpu_progress()), '#c0392b', '#7b1d14');
-      drawCar(toX(race.exports.race_player_offset()), toY(race.exports.race_player_progress()), '#2980b9', '#1a5276');
+      drawCar(sx(race.exports.race_cpu_offset()), toY(race.exports.race_cpu_progress()), '#c0392b', '#7b1d14');
+      drawCar(sx(race.exports.race_player_offset()), toY(race.exports.race_player_progress()), '#2980b9', '#1a5276');
 
       playerHud.textContent = `P: ${Math.round(race.exports.race_player_progress() * 100)}% ${race.exports.race_player_speed().toFixed(1)} u/s`;
       cpuHud.textContent = `C: ${Math.round(race.exports.race_cpu_progress() * 100)}% ${race.exports.race_cpu_speed().toFixed(1)} u/s`;
@@ -130,7 +153,9 @@
       const { instance } = await WebAssembly.instantiate(bytes, {});
       race = instance;
       race.exports.race_init();
+      trackLength = race.exports.race_track_length();
       trackWidth = race.exports.race_track_width();
+      trackAmplitude = race.exports.race_track_amplitude();
       status.textContent = 'Go!';
       requestAnimationFrame(frame);
     }

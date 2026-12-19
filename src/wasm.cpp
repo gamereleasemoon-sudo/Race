@@ -1,4 +1,5 @@
 import race.game;
+import race.track;
 
 namespace {
 
@@ -40,6 +41,14 @@ double race_track_length() {
 
 double race_track_width() {
     return game.track.width;
+}
+
+double race_track_amplitude() {
+    return game.track.curve_amplitude;
+}
+
+double race_track_center(double distance) {
+    return race::track_center(game.track, distance);
 }
 
 double race_player_offset() {

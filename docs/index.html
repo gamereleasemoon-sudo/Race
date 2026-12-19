@@ -30,18 +30,37 @@
     <button data-action="right">&#9654;</button>
   </div>
   <button id="restart">Restart</button>
-  <p class="keys">Hold the buttons to drive. Stay on the track: grass slows you down. First to the finish line wins.<br>Keyboard: arrows or WASD, R to restart.</p>
+  <p class="keys">Hold the buttons to drive. The road curves — steer to follow it. Grass slows you down. First to the finish line wins.<br>Keyboard: arrows or WASD, R to restart.</p>
   <script>
     'use strict';
 
-    const TRACK = { length: 500, width: 4 };
+    const TRACK = { length: 500, width: 4, curveAmplitude: 3, curveWavelength: 250 };
     const CFG = { accel: 14, brake: 24, coast: 3, grassDrag: 18, steer: 0.15, grassFraction: 0.12 };
+    const CPU_LANE_OFFSET = 1.0;
+
+    function trackCenter(distance) {
+      let phase = distance / TRACK.curveWavelength;
+      phase -= Math.floor(phase);
+      let wave;
+      if (phase < 0.25) {
+        const t = phase * 4;
+        wave = t * t * (3 - 2 * t);
+      } else if (phase < 0.75) {
+        const t = (phase - 0.25) * 2;
+        wave = 1 - 2 * (t * t * (3 - 2 * t));
+      } else {
+        const t = (phase - 0.75) * 4;
+        wave = -1 + (t * t * (3 - 2 * t));
+      }
+      return TRACK.curveAmplitude * wave;
+    }
 
     function makeCar(maxSpeed) {
-      return { maxSpeed: maxSpeed, speed: 0, distance: 0, offset: TRACK.width / 2 };
+      return { maxSpeed: maxSpeed, speed: 0, distance: 0, offset: 0 };
     }
 
     const game = { player: makeCar(32), cpu: makeCar(30), status: 0 };
+    game.cpu.offset = trackCenter(0) + CPU_LANE_OFFSET;
     const held = new Set();
 
     function carAccelerate(car, dt) {
@@ -54,11 +73,13 @@
       car.speed = Math.max(0, car.speed - CFG.coast * dt);
     }
     function carSteer(car, direction, dt) {
-      car.offset = Math.min(TRACK.width, Math.max(0, car.offset + direction * car.speed * CFG.steer * dt));
+      const limit = TRACK.curveAmplitude + TRACK.width / 2;
+      car.offset = Math.min(limit, Math.max(-limit, car.offset + direction * car.speed * CFG.steer * dt));
     }
     function carOnGrass(car) {
-      const margin = TRACK.width * CFG.grassFraction;
-      return car.offset < margin || car.offset > TRACK.width - margin;
+      const center = trackCenter(car.distance);
+      const edge = TRACK.width / 2 - TRACK.width * CFG.grassFraction;
+      return car.offset < center - edge || car.offset > center + edge;
     }
     function carUpdate(car, dt) {
       if (carOnGrass(car)) {
@@ -68,10 +89,13 @@
     }
 
     function cpuInput() {
-      const phase = game.cpu.distance / 80;
-      const frac = phase - Math.floor(phase);
-      const triangle = frac < 0.5 ? frac * 2 : 2 - frac * 2;
-      const target = TRACK.width * (0.2 + 0.6 * triangle);
+      const center = trackCenter(game.cpu.distance);
+      let target = center + CPU_LANE_OFFSET;
+      const gap = game.player.distance - game.cpu.distance;
+      const alongside = gap > -3 && gap < 3;
+      if (alongside && Math.abs(game.player.offset - (center + CPU_LANE_OFFSET)) < 1.0) {
+        target = center - CPU_LANE_OFFSET;
+      }
       const input = { accelerate: false, brake: false, left: false, right: false };
       if (game.cpu.offset < target - 0.05) {
         input.right = true;
@@ -125,6 +149,7 @@
     function restart() {
       game.player = makeCar(32);
       game.cpu = makeCar(30);
+      game.cpu.offset = trackCenter(0) + CPU_LANE_OFFSET;
       game.status = 0;
       held.clear();
       status.textContent = 'Go!';
@@ -145,40 +170,63 @@
 
     function render() {
       const W = canvas.width, H = canvas.height;
-      const trackW = 220;
+      const trackW = 260;
       const trackX = (W - trackW) / 2;
+      const halfRange = TRACK.curveAmplitude + TRACK.width / 2;
+      const sx = worldX => trackX + (worldX + halfRange) / (2 * halfRange) * trackW;
+      const progressAtY = y => Math.min(1, Math.max(0, (H - 30 - y) / (H - 70)));
+      const centerAt = p => trackCenter(p * TRACK.length);
 
       ctx.fillStyle = '#1d3a1d';
       ctx.fillRect(0, 0, W, H);
+
+      ctx.beginPath();
+      for (let y = 0; y <= H; y += 8) {
+        const x = sx(centerAt(progressAtY(y)) - TRACK.width / 2);
+        if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      for (let y = H; y >= 0; y -= 8) {
+        ctx.lineTo(sx(centerAt(progressAtY(y)) + TRACK.width / 2), y);
+      }
+      ctx.closePath();
       ctx.fillStyle = '#555';
-      ctx.fillRect(trackX, 0, trackW, H);
+      ctx.fill();
 
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(trackX, 0); ctx.lineTo(trackX, H);
-      ctx.moveTo(trackX + trackW, 0); ctx.lineTo(trackX + trackW, H);
-      ctx.stroke();
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        for (let y = 0; y <= H; y += 8) {
+          const x = sx(centerAt(progressAtY(y)) + side * TRACK.width / 2);
+          if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
 
       ctx.strokeStyle = '#ccc';
       ctx.lineWidth = 2;
       ctx.setLineDash([12, 12]);
       ctx.beginPath();
-      ctx.moveTo(W / 2, 24); ctx.lineTo(W / 2, H);
+      for (let y = 0; y <= H; y += 8) {
+        const x = sx(centerAt(progressAtY(y)));
+        if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
       ctx.stroke();
       ctx.setLineDash([]);
 
+      const finishCenter = centerAt(1);
+      const finishLeft = sx(finishCenter - TRACK.width / 2);
+      const finishW = sx(finishCenter + TRACK.width / 2) - finishLeft;
       for (let i = 0; i < 10; i++) {
         for (let j = 0; j < 2; j++) {
           ctx.fillStyle = (i + j) % 2 ? '#000' : '#fff';
-          ctx.fillRect(trackX + i * trackW / 10, j * 10, trackW / 10, 10);
+          ctx.fillRect(finishLeft + i * finishW / 10, j * 10, finishW / 10, 10);
         }
       }
 
-      const toY = p => H - 30 - p * (H - 70);
-      const toX = o => trackX + (o / TRACK.width) * trackW;
-      drawCar(toX(game.cpu.offset), toY(game.cpu.distance / TRACK.length), '#c0392b', '#7b1d14');
-      drawCar(toX(game.player.offset), toY(game.player.distance / TRACK.length), '#2980b9', '#1a5276');
+      const carY = car => H - 30 - (car.distance / TRACK.length) * (H - 70);
+      drawCar(sx(game.cpu.offset), carY(game.cpu), '#c0392b', '#7b1d14');
+      drawCar(sx(game.player.offset), carY(game.player), '#2980b9', '#1a5276');
 
       playerHud.textContent = 'P: ' + Math.round(game.player.distance / TRACK.length * 100) + '% ' + game.player.speed.toFixed(1) + ' u/s';
       cpuHud.textContent = 'C: ' + Math.round(game.cpu.distance / TRACK.length * 100) + '% ' + game.cpu.speed.toFixed(1) + ' u/s';

@@ -147,41 +147,61 @@ void render(const race::Game* game) {
 
     std::string frame(static_cast<size_t>(cols) * rows, ' ');
     const int track_rows = rows - 3;
-    int track_cols = cols / 4;
-    if (track_cols < 5) {
-        track_cols = 5;
+    int track_cols = cols / 3;
+    if (track_cols < 7) {
+        track_cols = 7;
     }
-    if (track_cols > 25) {
-        track_cols = 25;
+    if (track_cols > 31) {
+        track_cols = 31;
     }
     const int track_left = (cols - track_cols) / 2;
+    const double half_width = game->track.width / 2.0;
+    const double half_range = game->track.curve_amplitude + half_width;
+
+    const auto world_col = [&](double world_x) {
+        const double unit = (world_x + half_range) / (2.0 * half_range);
+        return track_left + static_cast<int>(unit * (track_cols - 1) + 0.5);
+    };
+    const auto progress_for_row = [&](int r) {
+        double p = 1.0 - static_cast<double>(r - 1) / (track_rows - 2);
+        if (p < 0.0) {
+            p = 0.0;
+        }
+        if (p > 1.0) {
+            p = 1.0;
+        }
+        return p;
+    };
+    const auto put = [&](int r, int c, char token) {
+        if (r >= 0 && r < rows && c >= 0 && c < cols) {
+            frame[static_cast<size_t>(r) * cols + c] = token;
+        }
+    };
 
     for (int r = 0; r < track_rows; ++r) {
-        frame[static_cast<size_t>(r) * cols + track_left] = '|';
-        frame[static_cast<size_t>(r) * cols + track_left + track_cols - 1] = '|';
+        const double center = race::track_center(game->track, progress_for_row(r) * game->track.length);
+        put(r, world_col(center - half_width), '|');
+        put(r, world_col(center + half_width), '|');
     }
-    for (int c = track_left; c < track_left + track_cols; ++c) {
-        frame[c] = '=';
+    {
+        const double center = race::track_center(game->track, game->track.length);
+        const int left = world_col(center - half_width);
+        const int right = world_col(center + half_width);
+        for (int c = left; c <= right; ++c) {
+            put(0, c, '=');
+        }
     }
 
     const auto draw_car = [&](const race::Car* car, char token) {
         const double progress = race::car_progress(car, game->track);
-        const double offset = car->offset / game->track.width;
         int r = 1 + static_cast<int>((1.0 - progress) * (track_rows - 2));
-        int c = track_left + 1 + static_cast<int>(offset * (track_cols - 2));
         if (r < 1) {
             r = 1;
         }
         if (r > track_rows - 1) {
             r = track_rows - 1;
         }
-        if (c < track_left + 1) {
-            c = track_left + 1;
-        }
-        if (c > track_left + track_cols - 2) {
-            c = track_left + track_cols - 2;
-        }
-        frame[static_cast<size_t>(r) * cols + c] = token;
+        put(r, world_col(car->offset), token);
     };
     draw_car(&game->cpu, 'C');
     draw_car(&game->player, 'P');

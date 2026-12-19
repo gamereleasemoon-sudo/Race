@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Race</title>
+  <style>
+    body { font-family: sans-serif; max-width: 36rem; margin: 2rem auto; padding: 0 1rem; }
+    button { margin: 0.25rem; padding: 0.5rem 0.75rem; }
+    #status { font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Race</h1>
+  <p id="status">Loading WebAssembly…</p>
+  <p>Player: <span id="player-progress">0%</span>, speed <span id="player-speed">0.00</span></p>
+  <p>CPU: <span id="cpu-progress">0%</span>, speed <span id="cpu-speed">0.00</span></p>
+  <div>
+    <button data-command="0">Accelerate</button>
+    <button data-command="1">Brake</button>
+    <button data-command="2">Coast</button>
+    <button id="reset">Restart</button>
+  </div>
+  <script>
+    const status = document.querySelector('#status');
+    const playerProgress = document.querySelector('#player-progress');
+    const playerSpeed = document.querySelector('#player-speed');
+    const cpuProgress = document.querySelector('#cpu-progress');
+    const cpuSpeed = document.querySelector('#cpu-speed');
+    let race;
+    let finished = false;
+
+    function render() {
+      playerProgress.textContent = `${race.exports.race_player_progress()}%`;
+      playerSpeed.textContent = (race.exports.race_player_speed() / 100).toFixed(2);
+      cpuProgress.textContent = `${race.exports.race_cpu_progress()}%`;
+      cpuSpeed.textContent = (race.exports.race_cpu_speed() / 100).toFixed(2);
+    }
+
+    function showResult(result) {
+      if (result === 1) {
+        status.textContent = 'Player wins!';
+      } else if (result === 2) {
+        status.textContent = 'CPU wins!';
+      }
+    }
+
+    document.querySelectorAll('button[data-command]').forEach(button => {
+      button.addEventListener('click', () => {
+        if (!race || finished) return;
+        const acceleration = 0.08 + Math.random() * 0.10;
+        const result = race.exports.race_step(Number(button.dataset.command), acceleration);
+        render();
+        if (result !== 0) {
+          finished = true;
+          showResult(result);
+        }
+      });
+    });
+
+    document.querySelector('#reset').addEventListener('click', () => {
+      if (!race) return;
+      race.exports.race_init();
+      finished = false;
+      render();
+      status.textContent = 'Choose a command.';
+    });
+
+    async function load() {
+      const response = await fetch('race.wasm');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const bytes = await response.arrayBuffer();
+      const { instance } = await WebAssembly.instantiate(bytes, {});
+      race = instance;
+      race.exports.race_init();
+      render();
+      status.textContent = 'Choose a command.';
+    }
+
+    load().catch(error => {
+      status.textContent = `Unable to load Wasm: ${error.message}`;
+    });
+  </script>
+</body>
+</html>

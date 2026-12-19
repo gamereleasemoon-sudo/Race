@@ -14,16 +14,18 @@ cmake --build build --target race
 
 ## WebAssembly
 
-The Wasm target requires Emscripten with Clang 24 or a compatible newer toolchain. With `em++` on `PATH`:
+The raw Wasm build requires LLVM/Clang 24 or newer with Wasm support and `wasm-ld`. It uses no third-party libraries or generated JavaScript glue.
+
+With `clang++` and `wasm-ld` on `PATH`:
 
 ```sh
 cmake -S . -B build
 cmake --build build --target wasm
 ```
 
-If `em++` is not on `PATH`, set `RACE_EMXX` when configuring CMake.
+If they are not on `PATH`, set `RACE_WASM_CXX` and `RACE_WASM_LD` when configuring CMake.
 
-This generates `build/wasm/race.html`, `build/wasm/race.js`, and `build/wasm/race.wasm` locally.
+This generates `build/wasm/race.wasm` and `build/wasm/race.html` locally. The HTML harness uses only the browser's native `WebAssembly` API.
 
 ## Play
 

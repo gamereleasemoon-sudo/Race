@@ -1,7 +1,3 @@
-module;
-
-#include <algorithm>
-
 export module race.car;
 
 import race.track;
@@ -10,23 +6,32 @@ export namespace race {
 
 class Car {
 public:
-    Car(const Track& track, double max_speed)
+    constexpr Car(const Track& track, double max_speed)
         : track_(track), max_speed_(max_speed) {}
 
     void accelerate(double amount = 0.15) {
-        speed_ = std::min(speed_ + amount, max_speed_);
+        const double next = speed_ + amount;
+        speed_ = next < max_speed_ ? next : max_speed_;
     }
 
     void brake() {
-        speed_ = std::max(0.0, speed_ - 0.20);
+        const double next = speed_ - 0.20;
+        speed_ = next > 0.0 ? next : 0.0;
     }
 
     void coast() {
-        speed_ = std::max(0.0, speed_ - 0.05);
+        const double next = speed_ - 0.05;
+        speed_ = next > 0.0 ? next : 0.0;
     }
 
     void update() {
-        position_ = std::min(track_.length, position_ + speed_);
+        const double next = position_ + speed_;
+        position_ = next < track_.length ? next : track_.length;
+    }
+
+    void reset() {
+        speed_ = 0.0;
+        position_ = 0.0;
     }
 
     bool finished() const {

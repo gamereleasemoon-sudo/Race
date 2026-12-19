@@ -1,58 +1,54 @@
 # Race
 
-A small real-time 2D racing game prototype. Two cars race along a curving track: accelerate, brake,
-and steer to follow the S-bends — driving onto the grass slows you down. The first car to complete
-3 laps wins.
+A small top-down 2D racing game prototype written in Rust. Two cars race around a closed,
+curving circuit: accelerate, brake, and steer to follow the road. Driving onto the grass
+slows the car down. The first car to complete 3 laps wins.
 
 ## Architecture
 
-The game logic lives entirely in the platform-independent C++26 core (`src/track.cpp`,
-`src/car.cpp`, `src/game.cpp`, using C++ modules and plain structs). Each platform provides only
-a host that handles rendering and input:
+The game logic is a dependency-free Rust core in `src/`:
 
-- `src/wasm.cpp` — thin Wasm host: input mask in, game state out. No game logic.
-- `web/race.html` — browser host for a served Wasm build (canvas rendering, keyboard input).
+- `src/track.rs` — a closed 160-point circuit, centerline projection, and track geometry.
+- `src/car.rs` — x/y movement, speed, heading-based steering, grass drag, and lap progress.
+- `src/game.rs` — player input, CPU steering, race status, and winning.
+- `src/wasm.rs` — the raw WebAssembly API used by the browser host.
+- `web/race.html` — canvas rendering and keyboard input. Cars are drawn at their real x/y
+  position and rotated by their heading; the track is a closed road rather than a scrolling
+  strip.
 
-Other platforms can host the same C++ core the same way.
+The same core can be tested natively with Cargo. The browser build uses the Rust Wasm target
+and no third-party packages or JavaScript game engine.
 
-## WebAssembly
+## Build and test
 
-The raw Wasm build requires LLVM/Clang 23 or newer with Wasm support and `wasm-ld` (verified with
-Clang 23.1.8). It uses no third-party libraries or generated JavaScript glue.
-
-On Debian 12/13 and Ubuntu 22.04/24.04, install the required tools with:
+Install the Wasm target once:
 
 ```sh
-bash tools/install_clang.sh
+rustup target add wasm32-unknown-unknown
 ```
 
-The installer uses the signed LLVM apt repository and requires root or `sudo`. Set `LLVM_VERSION`
-to override the default version 23.
-
-Build the Wasm and generate a self-contained local HTML file with:
+Run the native tests and compile the browser module:
 
 ```sh
-cmake -S . -B build -G Ninja \
-  -DRACE_WASM_CXX=/usr/bin/clang++-23 \
-  -DRACE_WASM_LD=/usr/bin/wasm-ld-23
-cmake --build build --target wasm
+cargo test
+cargo build --release --target wasm32-unknown-unknown
+mkdir -p build/wasm
+cp target/wasm32-unknown-unknown/release/race.wasm build/wasm/
+cp web/race.html build/wasm/
 python3 tools/embed_wasm.py
 ```
 
-If the tools are installed elsewhere, set `RACE_WASM_CXX` and `RACE_WASM_LD` when configuring CMake.
+This creates `build/wasm/race.wasm`, `build/wasm/race.html`, and the self-contained
+`build/wasm/race-embedded.html`. Serve `build/wasm` over HTTP to use `race.html` with
+`race.wasm`, or open `race-embedded.html` directly for local use.
 
-This generates `build/wasm/race.wasm`, `build/wasm/race.html`, and `build/wasm/race-embedded.html`.
-Serve the `build/wasm` directory over HTTP to use `race.html` with `race.wasm`, or open
-`race-embedded.html` directly for local use. The HTML harness uses only the browser's native
-`WebAssembly` and canvas APIs, with a `requestAnimationFrame` game loop and held-key keyboard
-controls (arrow keys or WASD, `R` to restart).
+## Controls and rules
 
-## Game rules
-
-- The track is 500 units long and 4 units wide, with S-bends that shift the road center by up to
-  3 units either way (wavelength 250 units). Both cars start at the beginning.
-- The player's car has a slightly higher top speed than the CPU's.
-- Steering authority grows with speed; the outer edges of the track are grass and heavily
-  decelerate any car on them. You must steer to follow the curves or drift onto the grass.
-- The CPU keeps to its lane and pulls out to overtake when you block it.
-- The race is 3 laps. Cars rotate visually when steering. The first car to complete all laps wins.
+- Up/W: accelerate.
+- Down/S: brake.
+- Left/Right or A/D: steer; the car turns according to its speed and heading.
+- R: restart the race.
+- The circuit is a closed loop with real bends. The white edges mark the road and the grass
+  outside them slows cars down.
+- Both cars start side by side at the checkered finish line. The CPU follows the circuit and
+  the player has a slightly higher top speed. Complete 3 laps to win.

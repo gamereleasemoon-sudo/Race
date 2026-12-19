@@ -12,22 +12,8 @@ a host that handles rendering and input:
 
 - `src/wasm.cpp` — thin Wasm host: input mask in, game state out. No game logic.
 - `web/race.html` — browser host for a served Wasm build (canvas rendering, keyboard input).
-- `web/phone.html` + `tools/embed_wasm.py` — template and generator for `docs/index.html`, a
-  self-contained phone/desktop page with the compiled Wasm embedded as base64. Its JavaScript
-  only does rendering and input; there is no duplicated game logic.
 
 Other platforms can host the same C++ core the same way.
-
-## Play in a browser without building
-
-`docs/index.html` is generated from the compiled Wasm and needs no build step or server — it can
-be opened directly in any phone or computer browser. With GitHub Pages enabled it is published at
-https://gamereleasemoon-sudo.github.io/Race/. After rebuilding the Wasm, regenerate it with:
-
-```sh
-python3 tools/embed_wasm.py            # uses build/wasm/race.wasm
-# or: python3 tools/embed_wasm.py path/to/race.wasm
-```
 
 ## WebAssembly
 

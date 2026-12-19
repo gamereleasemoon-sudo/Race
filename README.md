@@ -2,22 +2,26 @@
 
 A small racing game prototype written in C++26, using C++ modules.
 
-## Build
+## Native build
 
-The native build uses GCC's `-std=c++26 -fmodules-ts` flags.
+Requires CMake 3.20 or newer and GCC 14 or newer.
 
 ```sh
-make
-./build/race
+cmake -S . -B build
+cmake --build build --target race
+./build/native/race
 ```
 
 ## WebAssembly
 
-The Wasm target requires Emscripten with Clang 24 or a compatible newer toolchain.
+The Wasm target requires Emscripten with Clang 24 or a compatible newer toolchain. With `em++` on `PATH`:
 
 ```sh
-make wasm
+cmake -S . -B build
+cmake --build build --target wasm
 ```
+
+If `em++` is not on `PATH`, set `RACE_EMXX` when configuring CMake.
 
 This generates `build/wasm/race.html`, `build/wasm/race.js`, and `build/wasm/race.wasm` locally.
 

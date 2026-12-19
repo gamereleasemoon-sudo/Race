@@ -81,7 +81,7 @@ void car_reset(Car* car) {
     car->lap = 0;
 }
 
-bool car_finished(const Car* car, Track track, int total_laps) {
+bool car_finished(const Car* car, int total_laps) {
     return car->lap >= total_laps;
 }
 

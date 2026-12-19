@@ -120,10 +120,12 @@ void game_update(Game* game, double dt) {
     car_update(&game->player, game->track, dt);
     car_update(&game->cpu, game->track, dt);
 
-    const bool player_done = car_finished(&game->player, game->track, total_laps);
-    const bool cpu_done = car_finished(&game->cpu, game->track, total_laps);
+    const bool player_done = car_finished(&game->player, total_laps);
+    const bool cpu_done = car_finished(&game->cpu, total_laps);
     if (player_done && cpu_done) {
-        game->status = game->player.lap > game->cpu.lap ? status_player_wins : status_cpu_wins;
+        const double player_distance = game->player.lap * game->track.length + game->player.distance;
+        const double cpu_distance = game->cpu.lap * game->track.length + game->cpu.distance;
+        game->status = player_distance >= cpu_distance ? status_player_wins : status_cpu_wins;
     } else if (player_done) {
         game->status = status_player_wins;
     } else if (cpu_done) {

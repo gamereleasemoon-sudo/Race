@@ -15,12 +15,12 @@
 <body>
   <h1>Race</h1>
   <div id="hud">
-    <span id="player-hud">P: 0%</span>
-    <span id="cpu-hud">C: 0%</span>
+    <span id="player-hud">P: L0 0%</span>
+    <span id="cpu-hud">C: L0 0%</span>
   </div>
   <canvas id="screen" width="480" height="640"></canvas>
   <p id="status">Loading WebAssembly…</p>
-  <p class="keys">Hold Up/W to accelerate, Down/S to brake, Left/Right or A/D to steer. The road curves — steer to follow it. Grass slows you down. R restarts.</p>
+  <p class="keys">Hold Up/W to accelerate, Down/S to brake, Left/Right or A/D to steer. The road curves — steer to follow it. Grass slows you down. Complete 3 laps to win. R restarts.</p>
   <script>
     const canvas = document.querySelector('#screen');
     const ctx = canvas.getContext('2d');
@@ -37,7 +37,7 @@
     };
     const held = new Set();
     let race = null;
-    let trackLength = 500, trackWidth = 4, trackAmplitude = 3;
+    let trackLength = 500, trackWidth = 4, trackAmplitude = 3, totalLaps = 3;
 
     addEventListener('keydown', event => {
       if (event.code === 'KeyR' && race) {
@@ -58,11 +58,17 @@
       return mask;
     }
 
-    function drawCar(x, y, body, roof) {
+    let prevPlayerOffset = 0, prevCpuOffset = 0;
+
+    function drawCar(x, y, body, roof, rotation) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rotation);
       ctx.fillStyle = body;
-      ctx.fillRect(x - 12, y - 18, 24, 36);
+      ctx.fillRect(-12, -18, 24, 36);
       ctx.fillStyle = roof;
-      ctx.fillRect(x - 8, y - 8, 16, 12);
+      ctx.fillRect(-8, -8, 16, 12);
+      ctx.restore();
     }
 
     function render() {
@@ -123,11 +129,17 @@
 
       if (!race) return;
       const toY = p => H - 30 - p * (H - 70);
-      drawCar(sx(race.exports.race_cpu_offset()), toY(race.exports.race_cpu_progress()), '#c0392b', '#7b1d14');
-      drawCar(sx(race.exports.race_player_offset()), toY(race.exports.race_player_progress()), '#2980b9', '#1a5276');
+      const cpuOffset = race.exports.race_cpu_offset();
+      const playerOffset = race.exports.race_player_offset();
+      const cpuRotation = (cpuOffset - prevCpuOffset) * 0.3;
+      const playerRotation = (playerOffset - prevPlayerOffset) * 0.3;
+      prevCpuOffset = cpuOffset;
+      prevPlayerOffset = playerOffset;
+      drawCar(sx(cpuOffset), toY(race.exports.race_cpu_progress()), '#c0392b', '#7b1d14', cpuRotation);
+      drawCar(sx(playerOffset), toY(race.exports.race_player_progress()), '#2980b9', '#1a5276', playerRotation);
 
-      playerHud.textContent = `P: ${Math.round(race.exports.race_player_progress() * 100)}% ${race.exports.race_player_speed().toFixed(1)} u/s`;
-      cpuHud.textContent = `C: ${Math.round(race.exports.race_cpu_progress() * 100)}% ${race.exports.race_cpu_speed().toFixed(1)} u/s`;
+      playerHud.textContent = `P: L${race.exports.race_player_lap()} ${Math.round(race.exports.race_player_progress() * 100)}%`;
+      cpuHud.textContent = `C: L${race.exports.race_cpu_lap()} ${Math.round(race.exports.race_cpu_progress() * 100)}%`;
     }
 
     let last = performance.now();
@@ -156,6 +168,7 @@
       trackLength = race.exports.race_track_length();
       trackWidth = race.exports.race_track_width();
       trackAmplitude = race.exports.race_track_amplitude();
+      totalLaps = race.exports.race_total_laps();
       status.textContent = 'Go!';
       requestAnimationFrame(frame);
     }

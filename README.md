@@ -1,8 +1,8 @@
 # Race
 
 A small real-time 2D racing game prototype. Two cars race along a curving track: accelerate, brake,
-and steer to follow the S-bends — driving onto the grass slows you down. The first car to the
-finish line wins.
+and steer to follow the S-bends — driving onto the grass slows you down. The first car to complete
+3 laps wins.
 
 ## Architecture
 
@@ -56,4 +56,4 @@ keyboard controls (arrow keys or WASD, `R` to restart).
 - Steering authority grows with speed; the outer edges of the track are grass and heavily
   decelerate any car on them. You must steer to follow the curves or drift onto the grass.
 - The CPU keeps to its lane and pulls out to overtake when you block it.
-- The race ends when the first car reaches the finish line.
+- The race is 3 laps. Cars rotate visually when steering. The first car to complete all laps wins.

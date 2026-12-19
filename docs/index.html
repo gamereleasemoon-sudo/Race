@@ -22,7 +22,7 @@
     <span id="cpu-hud">C: 0%</span>
   </div>
   <canvas id="screen" width="480" height="640"></canvas>
-  <p id="status">Go!</p>
+  <p id="status">Loading game…</p>
   <div class="controls">
     <button data-action="left">&#9664;</button>
     <button data-action="accelerate">Gas</button>
@@ -34,132 +34,68 @@
   <script>
     'use strict';
 
-    const TRACK = { length: 500, width: 4, curveAmplitude: 3, curveWavelength: 250 };
-    const CFG = { accel: 14, brake: 24, coast: 3, grassDrag: 18, steer: 0.15, grassFraction: 0.12 };
-    const CPU_LANE_OFFSET = 1.0;
+    const WASM_BASE64 = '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gIAAIAIoArwDQSBqIRAgAigCvAMhESACIBEpAxg3A5ACIAIgESkDEDcDiAIgAiARKQMINwOAAiACIBEpAwA3A/gBIAIgAikDkAI3A6gBIAIgAikDiAI3A6ABIAIgAikDgAI3A5gBIAIgAikD+AE3A5ABIAIgECACQZABahCKgICAAEEBcToAnwIgAigCvANBwABqIRIgAigCvAMhEyACIBMpAxg3A+gBIAIgEykDEDcD4AEgAiATKQMINwPYASACIBMpAwA3A9ABIAIgAikD6AE3A8gBIAIgAikD4AE3A8ABIAIgAikD2AE3A7gBIAIgAikD0AE3A7ABIAIgEiACQbABahCKgICAAEEBcToA9wFBACEUQf8BGgJAIAItAJ8CIBRB/wFxR0EBcUUNAEEAIRVB/wEaIAItAPcBIBVB/wFxR0EBcUUNACACKAK8AysDMCACKAK8AysDUGYhFkEBQQIgFkEBcRshFyACKAK8AyAXNgJkDAELQQAhGEH/ARoCQAJAIAItAJ8CIBhB/wFxR0EBcUUNACACKAK8A0EBNgJkDAELQQAhGUH/ARoCQCACLQD3ASAZQf8BcUdBAXFFDQAgAigCvANBAjYCZAsLCyACQcADaiSAgICAAA8LpAECAX8BfCOAgICAAEEQayEBIAEkgICAgAAgASAANgIMIAEoAgxBIGoQiYCAgAAgASgCDEHAAGoQiYCAgAAgASgCDEEAtxCHgICAAEQAAAAAAADwP6AhAiABKAIMIAI5A1ggAUEAOgAIIAFBADoACSABQQA6AAogAUEAOgALIAEoAgxB4ABqIAEoAAg2AgAgASgCDEEANgJkIAFBEGokgICAgAAPCx8BAX8jgICAgABBEGshASABIAA2AgwgASgCDCgCZA8LoAECA38BfCOAgICAAEHQAGshASABJICAgIAAIAEgADYCTCABKAJMQSBqIQIgASgCTCEDIAEgAykDGDcDQCABIAMpAxA3AzggASADKQMINwMwIAEgAykDADcDKCABIAEpA0A3AyAgASABKQM4NwMYIAEgASkDMDcDECABIAEpAyg3AwggAiABQQhqEIuAgIAAIQQgAUHQAGokgICAgAAgBA8LoQECA38BfCOAgICAAEHQAGshASABJICAgIAAIAEgADYCTCABKAJMQcAAaiECIAEoAkwhAyABIAMpAxg3A0AgASADKQMQNwM4IAEgAykDCDcDMCABIAMpAwA3AyggASABKQNANwMgIAEgASkDODcDGCABIAEpAzA3AxAgASABKQMoNwMIIAIgAUEIahCLgICAACEEIAFB0ABqJICAgIAAIAQPCz4CAX8BfCOAgICAAEEQayEBIAEkgICAgAAgASAANgIMIAEoAgxBIGoQjICAgAAhAiABQRBqJICAgIAAIAIPCz8CAX8BfCOAgICAAEEQayEBIAEkgICAgAAgASAANgIMIAEoAgxBwABqEIyAgIAAIQIgAUEQaiSAgICAACACDwsfAQF/I4CAgIAAQRBrIQEgASAANgIMIAEoAgwrAzgPCx8BAX8jgICAgABBEGshASABIAA2AgwgASgCDCsDWA8LOwECf0EAIQBB/wEaAkBBAC0A6ICEgAAgAEH/AXFGQQFxRQ0AQQEhAUEAIAE6AOiAhIAAEI2AgIAACw8LDwBBgICEgAAQkoCAgAAPC5gCAwF/AXwBfyOAgICAAEEgayECIAIkgICAgAAgAiAANgIcIAIgATkDEAJAIAIrAxBBALdlQQFxRQ0AIAJEERERERERkT85AxALAkAgAisDEESamZmZmZmpP2RBAXFFDQAgAkSamZmZmZmpPzkDEAsgAiACKAIcQQFxQQBHQQFxOgAMIAIgAigCHEECcUEAR0EBcToADSACIAIoAhxBBHFBAEdBAXE6AA4gAiACKAIcQQhxQQBHQQFxOgAPIAIgAigADDYCCEGAgISAABogAiACKAAINgIEQYCAhIAAIAJBBGoQkICAgAAgAisDECEDQYCAhIAAIAMQkYCAgABBgICEgAAQk4CAgAAhBCACQSBqJICAgIAAIAQPCw8AQYCAhIAAEJOAgIAADwsMAEEAKwOAgISAAA8LDABBACsDiICEgAAPCwwAQQArA5CAhIAADwtFAgF/AnwjgICAgABBEGshASABJICAgIAAIAEgADkDCCABKwMIIQJBgICEgAAgAhCHgICAACEDIAFBEGokgICAgAAgAw8LDwBBgICEgAAQmICAgAAPCw8AQYCAhIAAEJSAgIAADwsPAEGAgISAABCWgICAAA8LDwBBgICEgAAQmYCAgAAPCw8AQYCAhIAAEJWAgIAADwsPAEGAgISAABCXgICAAA8LCQAQmoCAgAAPCwYAEAAQGwsKABAAIAAgARAcCwYAEAAQHQsGABAAEB4LBgAQABAfCwYAEAAQIAsIABAAIAAQIQsGABAAECILBgAQABAjCwYAEAAQJAsGABAAECULBgAQABAmCwYAEAAQJwsLcAEAQYCABAtoAAAAAABAf0AAAAAAAAAQQAAAAAAAAAhAAAAAAABAb0AAAAAAAABAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD5AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPA/AAAAAAAAAAAA2xIEbmFtZQAKCXJhY2Uud2FzbQGpEjYAEV9fd2FzbV9jYWxsX2N0b3JzASFpbml0aWFsaXplciBmb3IgbW9kdWxlIHJhY2UudHJhY2sCOnJhY2U6OmNhcl9hY2NlbGVyYXRlQHJhY2UuY2FyKHJhY2U6OkNhckByYWNlLmNhciosIGRvdWJsZSkDNXJhY2U6OmNhcl9icmFrZUByYWNlLmNhcihyYWNlOjpDYXJAcmFjZS5jYXIqLCBkb3VibGUpBDVyYWNlOjpjYXJfY29hc3RAcmFjZS5jYXIocmFjZTo6Q2FyQHJhY2UuY2FyKiwgZG91YmxlKQVScmFjZTo6Y2FyX3N0ZWVyQHJhY2UuY2FyKHJhY2U6OkNhckByYWNlLmNhciosIGludCwgcmFjZTo6VHJhY2tAcmFjZS50cmFjaywgZG91YmxlKQZOcmFjZTo6Y2FyX29uX2dyYXNzQHJhY2UuY2FyKHJhY2U6OkNhckByYWNlLmNhciBjb25zdCosIHJhY2U6OlRyYWNrQHJhY2UudHJhY2spB0RyYWNlOjp0cmFja19jZW50ZXJAcmFjZS50cmFjayhyYWNlOjpUcmFja0ByYWNlLnRyYWNrIGNvbnN0JiwgZG91YmxlKQhOcmFjZTo6Y2FyX3VwZGF0ZUByYWNlLmNhcihyYWNlOjpDYXJAcmFjZS5jYXIqLCByYWNlOjpUcmFja0ByYWNlLnRyYWNrLCBkb3VibGUpCS1yYWNlOjpjYXJfcmVzZXRAcmFjZS5jYXIocmFjZTo6Q2FyQHJhY2UuY2FyKikKTnJhY2U6OmNhcl9maW5pc2hlZEByYWNlLmNhcihyYWNlOjpDYXJAcmFjZS5jYXIgY29uc3QqLCByYWNlOjpUcmFja0ByYWNlLnRyYWNrKQtOcmFjZTo6Y2FyX3Byb2dyZXNzQHJhY2UuY2FyKHJhY2U6OkNhckByYWNlLmNhciBjb25zdCosIHJhY2U6OlRyYWNrQHJhY2UudHJhY2spDDNyYWNlOjpjYXJfc3BlZWRAcmFjZS5jYXIocmFjZTo6Q2FyQHJhY2UuY2FyIGNvbnN0KikNH2luaXRpYWxpemVyIGZvciBtb2R1bGUgcmFjZS5jYXIOPnJhY2U6OmRldGFpbDo6Y3B1X2lucHV0QHJhY2UuZ2FtZShyYWNlOjpHYW1lQHJhY2UuZ2FtZSBjb25zdCopD29yYWNlOjpkZXRhaWw6OmFwcGx5X2lucHV0QHJhY2UuZ2FtZShyYWNlOjpDYXJAcmFjZS5jYXIqLCByYWNlOjpJbnB1dEByYWNlLmdhbWUsIHJhY2U6OlRyYWNrQHJhY2UudHJhY2ssIGRvdWJsZSkQTHJhY2U6OmdhbWVfc2V0X2lucHV0QHJhY2UuZ2FtZShyYWNlOjpHYW1lQHJhY2UuZ2FtZSosIHJhY2U6OklucHV0QHJhY2UuZ2FtZSkROnJhY2U6OmdhbWVfdXBkYXRlQHJhY2UuZ2FtZShyYWNlOjpHYW1lQHJhY2UuZ2FtZSosIGRvdWJsZSkSMXJhY2U6OmdhbWVfcmVzZXRAcmFjZS5nYW1lKHJhY2U6OkdhbWVAcmFjZS5nYW1lKikTOHJhY2U6OmdhbWVfc3RhdHVzQHJhY2UuZ2FtZShyYWNlOjpHYW1lQHJhY2UuZ2FtZSBjb25zdCopFEFyYWNlOjpnYW1lX3BsYXllcl9wcm9ncmVzc0ByYWNlLmdhbWUocmFjZTo6R2FtZUByYWNlLmdhbWUgY29uc3QqKRU+cmFjZTo6Z2FtZV9jcHVfcHJvZ3Jlc3NAcmFjZS5nYW1lKHJhY2U6OkdhbWVAcmFjZS5nYW1lIGNvbnN0KikWPnJhY2U6OmdhbWVfcGxheWVyX3NwZWVkQHJhY2UuZ2FtZShyYWNlOjpHYW1lQHJhY2UuZ2FtZSBjb25zdCopFztyYWNlOjpnYW1lX2NwdV9zcGVlZEByYWNlLmdhbWUocmFjZTo6R2FtZUByYWNlLmdhbWUgY29uc3QqKRg/cmFjZTo6Z2FtZV9wbGF5ZXJfb2Zmc2V0QHJhY2UuZ2FtZShyYWNlOjpHYW1lQHJhY2UuZ2FtZSBjb25zdCopGTxyYWNlOjpnYW1lX2NwdV9vZmZzZXRAcmFjZS5nYW1lKHJhY2U6OkdhbWVAcmFjZS5nYW1lIGNvbnN0KikaIGluaXRpYWxpemVyIGZvciBtb2R1bGUgcmFjZS5nYW1lGwlyYWNlX2luaXQcCXJhY2Vfc3RlcB0LcmFjZV9zdGF0dXMeEXJhY2VfdHJhY2tfbGVuZ3RoHxByYWNlX3RyYWNrX3dpZHRoIBRyYWNlX3RyYWNrX2FtcGxpdHVkZSERcmFjZV90cmFja19jZW50ZXIiEnJhY2VfcGxheWVyX29mZnNldCMUcmFjZV9wbGF5ZXJfcHJvZ3Jlc3MkEXJhY2VfcGxheWVyX3NwZWVkJQ9yYWNlX2NwdV9vZmZzZXQmEXJhY2VfY3B1X3Byb2dyZXNzJw5yYWNlX2NwdV9zcGVlZCgXX0dMT0JBTF9fc3ViX0lfd2FzbS5jcHApGHJhY2VfaW5pdC5jb21tYW5kX2V4cG9ydCoYcmFjZV9zdGVwLmNvbW1hbmRfZXhwb3J0KxpyYWNlX3N0YXR1cy5jb21tYW5kX2V4cG9ydCwgcmFjZV90cmFja19sZW5ndGguY29tbWFuZF9leHBvcnQtH3JhY2VfdHJhY2tfd2lkdGguY29tbWFuZF9leHBvcnQuI3JhY2VfdHJhY2tfYW1wbGl0dWRlLmNvbW1hbmRfZXhwb3J0LyByYWNlX3RyYWNrX2NlbnRlci5jb21tYW5kX2V4cG9ydDAhcmFjZV9wbGF5ZXJfb2Zmc2V0LmNvbW1hbmRfZXhwb3J0MSNyYWNlX3BsYXllcl9wcm9ncmVzcy5jb21tYW5kX2V4cG9ydDIgcmFjZV9wbGF5ZXJfc3BlZWQuY29tbWFuZF9leHBvcnQzHnJhY2VfY3B1X29mZnNldC5jb21tYW5kX2V4cG9ydDQgcmFjZV9jcHVfcHJvZ3Jlc3MuY29tbWFuZF9leHBvcnQ1HXJhY2VfY3B1X3NwZWVkLmNvbW1hbmRfZXhwb3J0BxIBAA9fX3N0YWNrX3BvaW50ZXIJCAEABS5kYXRhAHYJcHJvZHVjZXJzAQxwcm9jZXNzZWQtYnkBBWNsYW5nVjIzLjEuOCAoaHR0cHM6Ly9naXRodWIuY29tL2xsdm0vbGx2bS1wcm9qZWN0IDhiZDFmN2YwZTc3MTM4YjhhNWEzMTBkZDFkNzRlNzQ1MTBhYTMyYTMpAJQBD3RhcmdldF9mZWF0dXJlcwgrC2J1bGstbWVtb3J5Kw9idWxrLW1lbW9yeS1vcHQrFmNhbGwtaW5kaXJlY3Qtb3ZlcmxvbmcrCm11bHRpdmFsdWUrD211dGFibGUtZ2xvYmFscysTbm9udHJhcHBpbmctZnB0b2ludCsPcmVmZXJlbmNlLXR5cGVzKwhzaWduLWV4dA==';
 
-    function trackCenter(distance) {
-      let phase = distance / TRACK.curveWavelength;
-      phase -= Math.floor(phase);
-      let wave;
-      if (phase < 0.25) {
-        const t = phase * 4;
-        wave = t * t * (3 - 2 * t);
-      } else if (phase < 0.75) {
-        const t = (phase - 0.25) * 2;
-        wave = 1 - 2 * (t * t * (3 - 2 * t));
-      } else {
-        const t = (phase - 0.75) * 4;
-        wave = -1 + (t * t * (3 - 2 * t));
-      }
-      return TRACK.curveAmplitude * wave;
-    }
-
-    function makeCar(maxSpeed) {
-      return { maxSpeed: maxSpeed, speed: 0, distance: 0, offset: 0 };
-    }
-
-    const game = { player: makeCar(32), cpu: makeCar(30), status: 0 };
-    game.cpu.offset = trackCenter(0) + CPU_LANE_OFFSET;
+    const ACCELERATE = 1, BRAKE = 2, LEFT = 4, RIGHT = 8;
+    const keyMap = {
+      ArrowUp: ACCELERATE, KeyW: ACCELERATE,
+      ArrowDown: BRAKE, KeyS: BRAKE,
+      ArrowLeft: LEFT, KeyA: LEFT,
+      ArrowRight: RIGHT, KeyD: RIGHT,
+    };
     const held = new Set();
-
-    function carAccelerate(car, dt) {
-      car.speed = Math.min(car.maxSpeed, car.speed + CFG.accel * dt);
-    }
-    function carBrake(car, dt) {
-      car.speed = Math.max(0, car.speed - CFG.brake * dt);
-    }
-    function carCoast(car, dt) {
-      car.speed = Math.max(0, car.speed - CFG.coast * dt);
-    }
-    function carSteer(car, direction, dt) {
-      const limit = TRACK.curveAmplitude + TRACK.width / 2;
-      car.offset = Math.min(limit, Math.max(-limit, car.offset + direction * car.speed * CFG.steer * dt));
-    }
-    function carOnGrass(car) {
-      const center = trackCenter(car.distance);
-      const edge = TRACK.width / 2 - TRACK.width * CFG.grassFraction;
-      return car.offset < center - edge || car.offset > center + edge;
-    }
-    function carUpdate(car, dt) {
-      if (carOnGrass(car)) {
-        car.speed = Math.max(0, car.speed - CFG.grassDrag * dt);
-      }
-      car.distance = Math.min(TRACK.length, car.distance + car.speed * dt);
-    }
-
-    function cpuInput() {
-      const center = trackCenter(game.cpu.distance);
-      let target = center + CPU_LANE_OFFSET;
-      const gap = game.player.distance - game.cpu.distance;
-      const alongside = gap > -3 && gap < 3;
-      if (alongside && Math.abs(game.player.offset - (center + CPU_LANE_OFFSET)) < 1.0) {
-        target = center - CPU_LANE_OFFSET;
-      }
-      const input = { accelerate: false, brake: false, left: false, right: false };
-      if (game.cpu.offset < target - 0.05) {
-        input.right = true;
-      } else if (game.cpu.offset > target + 0.05) {
-        input.left = true;
-      }
-      input.accelerate = game.cpu.speed < game.cpu.maxSpeed * 0.92;
-      return input;
-    }
-
-    function applyInput(car, input, dt) {
-      if (input.accelerate) {
-        carAccelerate(car, dt);
-      } else if (input.brake) {
-        carBrake(car, dt);
-      } else {
-        carCoast(car, dt);
-      }
-      const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-      if (steer !== 0) {
-        carSteer(car, steer, dt);
-      }
-    }
-
-    function playerInput() {
-      return {
-        accelerate: held.has('accelerate'),
-        brake: held.has('brake'),
-        left: held.has('left'),
-        right: held.has('right'),
-      };
-    }
-
-    function update(dt) {
-      if (game.status !== 0) return;
-      applyInput(game.player, playerInput(), dt);
-      applyInput(game.cpu, cpuInput(), dt);
-      carUpdate(game.player, dt);
-      carUpdate(game.cpu, dt);
-      const playerDone = game.player.distance >= TRACK.length;
-      const cpuDone = game.cpu.distance >= TRACK.length;
-      if (playerDone && cpuDone) {
-        game.status = game.player.distance >= game.cpu.distance ? 1 : 2;
-      } else if (playerDone) {
-        game.status = 1;
-      } else if (cpuDone) {
-        game.status = 2;
-      }
-    }
-
-    function restart() {
-      game.player = makeCar(32);
-      game.cpu = makeCar(30);
-      game.cpu.offset = trackCenter(0) + CPU_LANE_OFFSET;
-      game.status = 0;
-      held.clear();
-      status.textContent = 'Go!';
-    }
+    let race = null;
+    let trackLength = 500, trackWidth = 4, trackAmplitude = 3;
 
     const canvas = document.querySelector('#screen');
     const ctx = canvas.getContext('2d');
     const status = document.querySelector('#status');
     const playerHud = document.querySelector('#player-hud');
     const cpuHud = document.querySelector('#cpu-hud');
+
+    function inputMask() {
+      let mask = 0;
+      held.forEach(action => { mask |= action; });
+      return mask;
+    }
+
+    function restart() {
+      if (!race) return;
+      race.exports.race_init();
+      held.clear();
+      status.textContent = 'Go!';
+    }
+
+    addEventListener('keydown', event => {
+      if (event.code === 'KeyR') {
+        restart();
+        return;
+      }
+      const action = keyMap[event.code];
+      if (action) {
+        held.add(action);
+        event.preventDefault();
+      }
+    });
+    addEventListener('keyup', event => {
+      const action = keyMap[event.code];
+      if (action) held.delete(action);
+    });
+
+    const actionBits = { left: LEFT, accelerate: ACCELERATE, brake: BRAKE, right: RIGHT };
+    document.querySelectorAll('button[data-action]').forEach(button => {
+      const action = actionBits[button.dataset.action];
+      button.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        held.add(action);
+        button.setPointerCapture(event.pointerId);
+      });
+      const release = () => held.delete(action);
+      button.addEventListener('pointerup', release);
+      button.addEventListener('pointercancel', release);
+      button.addEventListener('lostpointercapture', release);
+    });
+    document.querySelector('#restart').addEventListener('click', restart);
 
     function drawCar(x, y, body, roof) {
       ctx.fillStyle = body;
@@ -172,21 +108,21 @@
       const W = canvas.width, H = canvas.height;
       const trackW = 260;
       const trackX = (W - trackW) / 2;
-      const halfRange = TRACK.curveAmplitude + TRACK.width / 2;
+      const halfRange = trackAmplitude + trackWidth / 2;
       const sx = worldX => trackX + (worldX + halfRange) / (2 * halfRange) * trackW;
       const progressAtY = y => Math.min(1, Math.max(0, (H - 30 - y) / (H - 70)));
-      const centerAt = p => trackCenter(p * TRACK.length);
+      const centerAt = p => race.exports.race_track_center(p * trackLength);
 
       ctx.fillStyle = '#1d3a1d';
       ctx.fillRect(0, 0, W, H);
 
       ctx.beginPath();
       for (let y = 0; y <= H; y += 8) {
-        const x = sx(centerAt(progressAtY(y)) - TRACK.width / 2);
+        const x = sx(centerAt(progressAtY(y)) - trackWidth / 2);
         if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       for (let y = H; y >= 0; y -= 8) {
-        ctx.lineTo(sx(centerAt(progressAtY(y)) + TRACK.width / 2), y);
+        ctx.lineTo(sx(centerAt(progressAtY(y)) + trackWidth / 2), y);
       }
       ctx.closePath();
       ctx.fillStyle = '#555';
@@ -197,7 +133,7 @@
       for (const side of [-1, 1]) {
         ctx.beginPath();
         for (let y = 0; y <= H; y += 8) {
-          const x = sx(centerAt(progressAtY(y)) + side * TRACK.width / 2);
+          const x = sx(centerAt(progressAtY(y)) + side * trackWidth / 2);
           if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
         ctx.stroke();
@@ -215,8 +151,8 @@
       ctx.setLineDash([]);
 
       const finishCenter = centerAt(1);
-      const finishLeft = sx(finishCenter - TRACK.width / 2);
-      const finishW = sx(finishCenter + TRACK.width / 2) - finishLeft;
+      const finishLeft = sx(finishCenter - trackWidth / 2);
+      const finishW = sx(finishCenter + trackWidth / 2) - finishLeft;
       for (let i = 0; i < 10; i++) {
         for (let j = 0; j < 2; j++) {
           ctx.fillStyle = (i + j) % 2 ? '#000' : '#fff';
@@ -224,65 +160,49 @@
         }
       }
 
-      const carY = car => H - 30 - (car.distance / TRACK.length) * (H - 70);
-      drawCar(sx(game.cpu.offset), carY(game.cpu), '#c0392b', '#7b1d14');
-      drawCar(sx(game.player.offset), carY(game.player), '#2980b9', '#1a5276');
+      const toY = p => H - 30 - p * (H - 70);
+      drawCar(sx(race.exports.race_cpu_offset()), toY(race.exports.race_cpu_progress()), '#c0392b', '#7b1d14');
+      drawCar(sx(race.exports.race_player_offset()), toY(race.exports.race_player_progress()), '#2980b9', '#1a5276');
 
-      playerHud.textContent = 'P: ' + Math.round(game.player.distance / TRACK.length * 100) + '% ' + game.player.speed.toFixed(1) + ' u/s';
-      cpuHud.textContent = 'C: ' + Math.round(game.cpu.distance / TRACK.length * 100) + '% ' + game.cpu.speed.toFixed(1) + ' u/s';
-
-      if (game.status === 1) {
-        status.textContent = 'Player wins! Press Restart to race again.';
-      } else if (game.status === 2) {
-        status.textContent = 'CPU wins! Press Restart to race again.';
-      }
+      playerHud.textContent = `P: ${Math.round(race.exports.race_player_progress() * 100)}% ${race.exports.race_player_speed().toFixed(1)} u/s`;
+      cpuHud.textContent = `C: ${Math.round(race.exports.race_cpu_progress() * 100)}% ${race.exports.race_cpu_speed().toFixed(1)} u/s`;
     }
-
-    const keyMap = {
-      ArrowUp: 'accelerate', KeyW: 'accelerate',
-      ArrowDown: 'brake', KeyS: 'brake',
-      ArrowLeft: 'left', KeyA: 'left',
-      ArrowRight: 'right', KeyD: 'right',
-    };
-    addEventListener('keydown', event => {
-      if (event.code === 'KeyR') {
-        restart();
-        return;
-      }
-      const action = keyMap[event.code];
-      if (action) {
-        held.add(action);
-        event.preventDefault();
-      }
-    });
-    addEventListener('keyup', event => {
-      const action = keyMap[event.code];
-      if (action) held.delete(action);
-    });
-
-    document.querySelectorAll('button[data-action]').forEach(button => {
-      const action = button.dataset.action;
-      button.addEventListener('pointerdown', event => {
-        event.preventDefault();
-        held.add(action);
-        button.setPointerCapture(event.pointerId);
-      });
-      const release = () => held.delete(action);
-      button.addEventListener('pointerup', release);
-      button.addEventListener('pointercancel', release);
-      button.addEventListener('lostpointercapture', release);
-    });
-    document.querySelector('#restart').addEventListener('click', restart);
 
     let last = performance.now();
     function frame(now) {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
-      update(dt);
-      render();
+      if (race) {
+        const result = race.exports.race_step(inputMask(), dt);
+        if (result === 1) {
+          status.textContent = 'Player wins! Press Restart to race again.';
+        } else if (result === 2) {
+          status.textContent = 'CPU wins! Press Restart to race again.';
+        }
+      }
+      if (race) render();
       requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
+
+    async function load() {
+      const binary = atob(WASM_BASE64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const { instance } = await WebAssembly.instantiate(bytes, {});
+      race = instance;
+      race.exports.race_init();
+      trackLength = race.exports.race_track_length();
+      trackWidth = race.exports.race_track_width();
+      trackAmplitude = race.exports.race_track_amplitude();
+      status.textContent = 'Go!';
+      requestAnimationFrame(frame);
+    }
+
+    load().catch(error => {
+      status.textContent = `Unable to load game: ${error.message}`;
+    });
   </script>
 </body>
 </html>

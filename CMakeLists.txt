@@ -6,15 +6,16 @@ set(RACE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 set(RACE_WEB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/web")
 set(RACE_WASM_DIR "${CMAKE_CURRENT_BINARY_DIR}/wasm")
 set(RACE_WARNING_FLAGS -Wall -Wextra -Wpedantic)
-set(RACE_WASM_FLAGS --target=wasm32-unknown-unknown -std=c++26 -fcxx-modules -ffreestanding -fno-exceptions -fno-rtti -nostdlib ${RACE_WARNING_FLAGS})
+set(RACE_WASM_FLAGS --target=wasm32-unknown-unknown -std=c++26 -ffreestanding -fno-exceptions -fno-rtti -nostdlib ${RACE_WARNING_FLAGS})
 set(RACE_WASM_CXX "clang++" CACHE STRING "Clang C++ compiler for Wasm")
 set(RACE_WASM_LD "wasm-ld" CACHE STRING "WebAssembly linker")
 
 file(MAKE_DIRECTORY "${RACE_WASM_DIR}")
 
 add_custom_command(
-    OUTPUT "${RACE_WASM_DIR}/track.o"
-    COMMAND "${RACE_WASM_CXX}" ${RACE_WASM_FLAGS} -x c++-module -fmodule-output=${RACE_WASM_DIR}/track.pcm -c "${RACE_SOURCE_DIR}/track.cpp" -o "${RACE_WASM_DIR}/track.o"
+    OUTPUT "${RACE_WASM_DIR}/track.pcm" "${RACE_WASM_DIR}/track.o"
+    COMMAND "${RACE_WASM_CXX}" ${RACE_WASM_FLAGS} --precompile -x c++-module "${RACE_SOURCE_DIR}/track.cpp" -o "${RACE_WASM_DIR}/track.pcm"
+    COMMAND "${RACE_WASM_CXX}" ${RACE_WASM_FLAGS} -c "${RACE_SOURCE_DIR}/track.cpp" -o "${RACE_WASM_DIR}/track.o"
     DEPENDS "${RACE_SOURCE_DIR}/track.cpp"
     WORKING_DIRECTORY "${RACE_WASM_DIR}"
     COMMENT "Compiling race.track for Wasm"
@@ -22,18 +23,20 @@ add_custom_command(
 )
 
 add_custom_command(
-    OUTPUT "${RACE_WASM_DIR}/car.o"
-    COMMAND "${RACE_WASM_CXX}" ${RACE_WASM_FLAGS} -x c++-module -fmodule-output=${RACE_WASM_DIR}/car.pcm -fmodule-file=race.track=${RACE_WASM_DIR}/track.pcm -c "${RACE_SOURCE_DIR}/car.cpp" -o "${RACE_WASM_DIR}/car.o"
-    DEPENDS "${RACE_SOURCE_DIR}/car.cpp" "${RACE_WASM_DIR}/track.o"
+    OUTPUT "${RACE_WASM_DIR}/car.pcm" "${RACE_WASM_DIR}/car.o"
+    COMMAND "${RACE_WASM_CXX}" ${RACE_WASM_FLAGS} --precompile -x c++-module -fmodule-file=race.track=${RACE_WASM_DIR}/track.pcm "${RACE_SOURCE_DIR}/car.cpp" -o "${RACE_WASM_DIR}/car.pcm"
+    COMMAND "${RACE_WASM_CXX}" ${RACE_WASM_FLAGS} -fmodule-file=race.track=${RACE_WASM_DIR}/track.pcm -c "${RACE_SOURCE_DIR}/car.cpp" -o "${RACE_WASM_DIR}/car.o"
+    DEPENDS "${RACE_SOURCE_DIR}/car.cpp" "${RACE_WASM_DIR}/track.pcm"
     WORKING_DIRECTORY "${RACE_WASM_DIR}"
     COMMENT "Compiling race.car for Wasm"
     VERBATIM
 )
 
 add_custom_command(
-    OUTPUT "${RACE_WASM_DIR}/game.o"
-    COMMAND "${RACE_WASM_CXX}" ${RACE_WASM_FLAGS} -x c++-module -fmodule-output=${RACE_WASM_DIR}/game.pcm -fmodule-file=race.car=${RACE_WASM_DIR}/car.pcm -fmodule-file=race.track=${RACE_WASM_DIR}/track.pcm -c "${RACE_SOURCE_DIR}/game.cpp" -o "${RACE_WASM_DIR}/game.o"
-    DEPENDS "${RACE_SOURCE_DIR}/game.cpp" "${RACE_WASM_DIR}/car.o" "${RACE_WASM_DIR}/track.o"
+    OUTPUT "${RACE_WASM_DIR}/game.pcm" "${RACE_WASM_DIR}/game.o"
+    COMMAND "${RACE_WASM_CXX}" ${RACE_WASM_FLAGS} --precompile -x c++-module -fmodule-file=race.track=${RACE_WASM_DIR}/track.pcm -fmodule-file=race.car=${RACE_WASM_DIR}/car.pcm "${RACE_SOURCE_DIR}/game.cpp" -o "${RACE_WASM_DIR}/game.pcm"
+    COMMAND "${RACE_WASM_CXX}" ${RACE_WASM_FLAGS} -fmodule-file=race.track=${RACE_WASM_DIR}/track.pcm -fmodule-file=race.car=${RACE_WASM_DIR}/car.pcm -c "${RACE_SOURCE_DIR}/game.cpp" -o "${RACE_WASM_DIR}/game.o"
+    DEPENDS "${RACE_SOURCE_DIR}/game.cpp" "${RACE_WASM_DIR}/track.pcm" "${RACE_WASM_DIR}/car.pcm"
     WORKING_DIRECTORY "${RACE_WASM_DIR}"
     COMMENT "Compiling race.game for Wasm"
     VERBATIM
@@ -41,8 +44,8 @@ add_custom_command(
 
 add_custom_command(
     OUTPUT "${RACE_WASM_DIR}/wasm.o"
-    COMMAND "${RACE_WASM_CXX}" ${RACE_WASM_FLAGS} -fmodule-file=race.game=${RACE_WASM_DIR}/game.pcm -fmodule-file=race.car=${RACE_WASM_DIR}/car.pcm -fmodule-file=race.track=${RACE_WASM_DIR}/track.pcm -c "${RACE_SOURCE_DIR}/wasm.cpp" -o "${RACE_WASM_DIR}/wasm.o"
-    DEPENDS "${RACE_SOURCE_DIR}/wasm.cpp" "${RACE_WASM_DIR}/game.o"
+    COMMAND "${RACE_WASM_CXX}" ${RACE_WASM_FLAGS} -fmodule-file=race.track=${RACE_WASM_DIR}/track.pcm -fmodule-file=race.car=${RACE_WASM_DIR}/car.pcm -fmodule-file=race.game=${RACE_WASM_DIR}/game.pcm -c "${RACE_SOURCE_DIR}/wasm.cpp" -o "${RACE_WASM_DIR}/wasm.o"
+    DEPENDS "${RACE_SOURCE_DIR}/wasm.cpp" "${RACE_WASM_DIR}/track.pcm" "${RACE_WASM_DIR}/car.pcm" "${RACE_WASM_DIR}/game.pcm"
     WORKING_DIRECTORY "${RACE_WASM_DIR}"
     COMMENT "Compiling the raw Wasm API"
     VERBATIM

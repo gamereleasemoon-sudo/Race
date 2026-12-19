@@ -1,19 +1,38 @@
 # Race
 
-A small real-time 2D racing game prototype written in C++26, using C++ modules and plain structs.
-Two cars race along a curving track: accelerate, brake, and steer to follow the S-bends — driving
-onto the grass slows you down. The first car to the finish line wins.
+A small real-time 2D racing game prototype. Two cars race along a curving track: accelerate, brake,
+and steer to follow the S-bends — driving onto the grass slows you down. The first car to the
+finish line wins.
 
-The game core is compiled to raw WebAssembly with no third-party libraries, and a self-contained
-JavaScript version is available for playing directly in a browser.
+## Architecture
+
+The game logic lives entirely in the platform-independent C++26 core (`src/track.cpp`,
+`src/car.cpp`, `src/game.cpp`, using C++ modules and plain structs). Each platform provides only
+a host that handles rendering and input:
+
+- `src/wasm.cpp` — thin Wasm host: input mask in, game state out. No game logic.
+- `web/race.html` — browser host for a served Wasm build (canvas rendering, keyboard input).
+- `web/phone.html` + `tools/embed_wasm.py` — template and generator for `docs/index.html`, a
+  self-contained phone/desktop page with the compiled Wasm embedded as base64. Its JavaScript
+  only does rendering and input; there is no duplicated game logic.
+
+Other platforms can host the same C++ core the same way.
 
 ## Play in a browser without building
 
-`docs/index.html` is a self-contained web version of the game: plain JavaScript, no build step, with on-screen touch buttons and keyboard controls. With GitHub Pages enabled it is published at https://gamereleasemoon-sudo.github.io/Race/ and can be opened on any phone or computer browser.
+`docs/index.html` is generated from the compiled Wasm and needs no build step or server — it can
+be opened directly in any phone or computer browser. With GitHub Pages enabled it is published at
+https://gamereleasemoon-sudo.github.io/Race/. After rebuilding the Wasm, regenerate it with:
+
+```sh
+python3 tools/embed_wasm.py            # uses build/wasm/race.wasm
+# or: python3 tools/embed_wasm.py path/to/race.wasm
+```
 
 ## WebAssembly
 
-The raw Wasm build requires LLVM/Clang 24 or newer with Wasm support and `wasm-ld`. It uses no third-party libraries or generated JavaScript glue.
+The raw Wasm build requires LLVM/Clang 23 or newer with Wasm support and `wasm-ld` (verified with
+Clang 23.1.8). It uses no third-party libraries or generated JavaScript glue.
 
 With `clang++` and `wasm-ld` on `PATH`:
 

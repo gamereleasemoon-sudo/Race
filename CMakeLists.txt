@@ -4,38 +4,13 @@ project(race LANGUAGES CXX)
 
 set(RACE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 set(RACE_WEB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/web")
-set(RACE_NATIVE_DIR "${CMAKE_CURRENT_BINARY_DIR}/native")
 set(RACE_WASM_DIR "${CMAKE_CURRENT_BINARY_DIR}/wasm")
 set(RACE_WARNING_FLAGS -Wall -Wextra -Wpedantic)
 set(RACE_WASM_FLAGS --target=wasm32-unknown-unknown -std=c++26 -fcxx-modules -ffreestanding -fno-exceptions -fno-rtti -nostdlib ${RACE_WARNING_FLAGS})
 set(RACE_WASM_CXX "clang++" CACHE STRING "Clang C++ compiler for Wasm")
 set(RACE_WASM_LD "wasm-ld" CACHE STRING "WebAssembly linker")
 
-file(MAKE_DIRECTORY "${RACE_NATIVE_DIR}" "${RACE_WASM_DIR}")
-
-add_executable(race "${RACE_SOURCE_DIR}/main.cpp")
-
-target_sources(race PRIVATE
-    FILE_SET race_modules TYPE CXX_MODULES
-    FILES
-        "${RACE_SOURCE_DIR}/track.cpp"
-        "${RACE_SOURCE_DIR}/car.cpp"
-        "${RACE_SOURCE_DIR}/game.cpp"
-)
-
-set_target_properties(race PROPERTIES
-    CXX_STANDARD 26
-    CXX_STANDARD_REQUIRED ON
-    CXX_EXTENSIONS OFF
-    CXX_SCAN_FOR_MODULES ON
-    RUNTIME_OUTPUT_DIRECTORY "${RACE_NATIVE_DIR}"
-)
-
-target_compile_options(race PRIVATE ${RACE_WARNING_FLAGS})
-
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    target_compile_options(race PRIVATE -fmodules-ts)
-endif()
+file(MAKE_DIRECTORY "${RACE_WASM_DIR}")
 
 add_custom_command(
     OUTPUT "${RACE_WASM_DIR}/track.o"

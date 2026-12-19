@@ -1,23 +1,33 @@
 #!/usr/bin/env python3
-"""Generate docs/index.html from web/phone.html with the compiled Wasm embedded as base64.
-
-Usage: python3 tools/embed_wasm.py [path-to-race.wasm]
-Defaults to build/wasm/race.wasm.
-"""
+"""Embed the compiled Wasm into a local copy of web/race.html."""
 
 import base64
-import pathlib
+from pathlib import Path
 import sys
 
-root = pathlib.Path(__file__).resolve().parent.parent
-template = (root / 'web' / 'phone.html').read_text(encoding='utf-8')
+root = Path(__file__).resolve().parent.parent
+template_path = root / "web" / "race.html"
+wasm_path = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "build" / "wasm" / "race.wasm"
+output_path = root / "build" / "wasm" / "race-embedded.html"
 
-if '__WASM_BASE64__' not in template:
-    sys.exit('error: web/phone.html is missing the __WASM_BASE64__ placeholder')
+template = template_path.read_text(encoding="utf-8")
+old = """    async function load() {
+      const response = await fetch('race.wasm');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const bytes = await response.arrayBuffer();
+"""
+if template.count(old) != 1:
+    sys.exit("error: web/race.html does not contain the expected Wasm loading block")
 
-wasm_path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root / 'build' / 'wasm' / 'race.wasm'
-encoded = base64.b64encode(wasm_path.read_bytes()).decode('ascii')
-
-output = root / 'docs' / 'index.html'
-output.write_text(template.replace('__WASM_BASE64__', encoded), encoding='utf-8')
-print(f'wrote {output} ({len(encoded)} base64 chars from {wasm_path})')
+encoded = base64.b64encode(wasm_path.read_bytes()).decode("ascii")
+new = f"""    const WASM_BASE64 = '{encoded}';
+    async function load() {{
+      const binary = atob(WASM_BASE64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {{
+        bytes[i] = binary.charCodeAt(i);
+      }}
+"""
+output_path.parent.mkdir(parents=True, exist_ok=True)
+output_path.write_text(template.replace(old, new, 1), encoding="utf-8")
+print(f"wrote {output_path} ({len(encoded)} base64 characters)")

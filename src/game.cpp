@@ -25,6 +25,7 @@ constexpr int status_player_wins = 1;
 constexpr int status_cpu_wins = 2;
 
 constexpr double cpu_lane_offset = 1.0;
+constexpr int total_laps = 3;
 
 constexpr Game make_game() {
     const Track track = make_track();
@@ -52,6 +53,12 @@ double game_cpu_speed(const Game* game);
 double game_player_offset(const Game* game);
 
 double game_cpu_offset(const Game* game);
+
+int game_player_lap(const Game* game);
+
+int game_cpu_lap(const Game* game);
+
+int game_total_laps();
 
 }
 
@@ -113,10 +120,12 @@ void game_update(Game* game, double dt) {
     car_update(&game->player, game->track, dt);
     car_update(&game->cpu, game->track, dt);
 
-    const bool player_done = car_finished(&game->player, game->track);
-    const bool cpu_done = car_finished(&game->cpu, game->track);
+    const bool player_done = car_finished(&game->player, total_laps);
+    const bool cpu_done = car_finished(&game->cpu, total_laps);
     if (player_done && cpu_done) {
-        game->status = game->player.distance >= game->cpu.distance ? status_player_wins : status_cpu_wins;
+        const double player_distance = game->player.lap * game->track.length + game->player.distance;
+        const double cpu_distance = game->cpu.lap * game->track.length + game->cpu.distance;
+        game->status = player_distance >= cpu_distance ? status_player_wins : status_cpu_wins;
     } else if (player_done) {
         game->status = status_player_wins;
     } else if (cpu_done) {
@@ -158,6 +167,18 @@ double game_player_offset(const Game* game) {
 
 double game_cpu_offset(const Game* game) {
     return game->cpu.offset;
+}
+
+int game_player_lap(const Game* game) {
+    return car_lap(&game->player);
+}
+
+int game_cpu_lap(const Game* game) {
+    return car_lap(&game->cpu);
+}
+
+int game_total_laps() {
+    return total_laps;
 }
 
 }

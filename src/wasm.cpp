@@ -75,4 +75,16 @@ double race_cpu_speed() {
     return race::game_cpu_speed(&game);
 }
 
+int race_player_lap() {
+    return race::game_player_lap(&game);
+}
+
+int race_cpu_lap() {
+    return race::game_cpu_lap(&game);
+}
+
+int race_total_laps() {
+    return race::game_total_laps();
+}
+
 }

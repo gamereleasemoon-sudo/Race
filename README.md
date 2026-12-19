@@ -4,10 +4,10 @@ A small racing game prototype written in C++26, using C++ modules.
 
 ## Native build
 
-Requires CMake 3.20 or newer and GCC 14 or newer.
+Requires CMake 3.28 or newer, GCC 14 or newer, and Ninja as the build generator.
 
 ```sh
-cmake -S . -B build
+cmake -S . -B build -G Ninja
 cmake --build build --target race
 ./build/native/race
 ```
@@ -19,7 +19,7 @@ The raw Wasm build requires LLVM/Clang 24 or newer with Wasm support and `wasm-l
 With `clang++` and `wasm-ld` on `PATH`:
 
 ```sh
-cmake -S . -B build
+cmake -S . -B build -G Ninja
 cmake --build build --target wasm
 ```
 

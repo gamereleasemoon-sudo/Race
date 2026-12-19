@@ -12,41 +12,58 @@ void race_init() {
     race::game_reset(&game);
 }
 
-int race_step(int command, double opponent_acceleration) {
-    if (race::game_finished(&game)) {
-        return race::game_player_wins(&game) ? 1 : 2;
+int race_step(int mask, double dt) {
+    if (dt <= 0.0) {
+        dt = 1.0 / 60.0;
     }
-
-    if (command == 0) {
-        race::game_accelerate(&game);
-    } else if (command == 1) {
-        race::game_brake(&game);
-    } else {
-        race::game_coast(&game);
+    if (dt > 0.05) {
+        dt = 0.05;
     }
-
-    race::game_update(&game, opponent_acceleration);
-
-    if (!race::game_finished(&game)) {
-        return 0;
-    }
-    return race::game_player_wins(&game) ? 1 : 2;
+    const race::Input input{
+        (mask & 1) != 0,
+        (mask & 2) != 0,
+        (mask & 4) != 0,
+        (mask & 8) != 0,
+    };
+    race::game_set_input(&game, input);
+    race::game_update(&game, dt);
+    return race::game_status(&game);
 }
 
-int race_player_progress() {
-    return static_cast<int>(race::game_player_progress(&game) * 100.0);
+int race_status() {
+    return race::game_status(&game);
 }
 
-int race_cpu_progress() {
-    return static_cast<int>(race::game_cpu_progress(&game) * 100.0);
+double race_track_length() {
+    return game.track.length;
 }
 
-int race_player_speed() {
-    return static_cast<int>(race::game_player_speed(&game) * 100.0);
+double race_track_width() {
+    return game.track.width;
 }
 
-int race_cpu_speed() {
-    return static_cast<int>(race::game_cpu_speed(&game) * 100.0);
+double race_player_offset() {
+    return race::game_player_offset(&game);
+}
+
+double race_player_progress() {
+    return race::game_player_progress(&game);
+}
+
+double race_player_speed() {
+    return race::game_player_speed(&game);
+}
+
+double race_cpu_offset() {
+    return race::game_cpu_offset(&game);
+}
+
+double race_cpu_progress() {
+    return race::game_cpu_progress(&game);
+}
+
+double race_cpu_speed() {
+    return race::game_cpu_speed(&game);
 }
 
 }

@@ -1,71 +1,249 @@
+#include <cerrno>
+#include <chrono>
 #include <cstdio>
+#include <string>
+#include <thread>
 
+#include <fcntl.h>
+#include <sys/ioctl.h>
+#include <termios.h>
+#include <unistd.h>
+
+import race.car;
 import race.game;
+import race.track;
 
 namespace {
 
-struct Random {
-    unsigned int state;
+class Terminal {
+public:
+    bool begin() {
+        if (tcgetattr(STDIN_FILENO, &saved_) != 0) {
+            return false;
+        }
+        termios raw = saved_;
+        raw.c_lflag &= ~static_cast<tcflag_t>(ICANON | ECHO);
+        raw.c_cc[VMIN] = 1;
+        raw.c_cc[VTIME] = 0;
+        if (tcsetattr(STDIN_FILENO, TCSANOW, &raw) != 0) {
+            return false;
+        }
+        const int flags = fcntl(STDIN_FILENO, F_GETFL);
+        fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK);
+        active_ = true;
+        std::fputs("\033[?25l\033[2J", stdout);
+        return true;
+    }
+
+    ~Terminal() {
+        if (active_) {
+            tcsetattr(STDIN_FILENO, TCSANOW, &saved_);
+            std::fputs("\033[0m\033[?25h\n", stdout);
+        }
+    }
+
+private:
+    termios saved_{};
+    bool active_ = false;
 };
 
-unsigned int next_random(Random* random) {
-    random->state = random->state * 1664525u + 1013904223u;
-    return random->state;
+void terminal_size(int* cols, int* rows) {
+    winsize size{};
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 && size.ws_col > 0 && size.ws_row > 0) {
+        *cols = size.ws_col;
+        *rows = size.ws_row;
+    } else {
+        *cols = 80;
+        *rows = 24;
+    }
 }
 
-double next_acceleration(Random* random) {
-    const double unit = static_cast<double>(next_random(random)) / 4294967295.0;
-    return 0.08 + unit * 0.10;
+void handle_key(race::Game* game, char c, bool* quit, bool* restart) {
+    switch (c) {
+    case 'w':
+    case 'W':
+        race::car_accelerate(&game->player, 0.12);
+        break;
+    case 's':
+    case 'S':
+        race::car_brake(&game->player, 0.08);
+        break;
+    case 'a':
+    case 'A':
+        race::car_steer(&game->player, -1, game->track, 0.09);
+        break;
+    case 'd':
+    case 'D':
+        race::car_steer(&game->player, 1, game->track, 0.09);
+        break;
+    case 'q':
+    case 'Q':
+        *quit = true;
+        break;
+    case 'r':
+    case 'R':
+        *restart = true;
+        break;
+    default:
+        break;
+    }
 }
 
-void print_car(const char* name, double progress, double speed) {
-    std::printf("%s: %d%%, speed %.2f\n", name, static_cast<int>(progress * 100.0), speed);
+void handle_arrow(race::Game* game, char c) {
+    switch (c) {
+    case 'A':
+        race::car_accelerate(&game->player, 0.12);
+        break;
+    case 'B':
+        race::car_brake(&game->player, 0.08);
+        break;
+    case 'C':
+        race::car_steer(&game->player, 1, game->track, 0.09);
+        break;
+    case 'D':
+        race::car_steer(&game->player, -1, game->track, 0.09);
+        break;
+    default:
+        break;
+    }
 }
 
-void print_state(const race::Game* game) {
-    print_car("Player", race::game_player_progress(game), race::game_player_speed(game));
-    print_car("CPU", race::game_cpu_progress(game), race::game_cpu_speed(game));
+bool poll_input(race::Game* game, bool* quit, bool* restart) {
+    char buf[64];
+    const ssize_t count = read(STDIN_FILENO, buf, sizeof buf);
+    if (count == 0) {
+        return false;
+    }
+    if (count < 0) {
+        return errno == EAGAIN || errno == EWOULDBLOCK;
+    }
+    for (ssize_t i = 0; i < count; ++i) {
+        const char c = buf[i];
+        if (c == 27) {
+            if (i + 2 < count && buf[i + 1] == '[') {
+                handle_arrow(game, buf[i + 2]);
+                i += 2;
+            }
+            continue;
+        }
+        handle_key(game, c, quit, restart);
+    }
+    return true;
+}
+
+void write_row(std::string& frame, int cols, int row, const char* text) {
+    for (int c = 0; text[c] != '\0' && c < cols; ++c) {
+        frame[static_cast<size_t>(row) * cols + c] = text[c];
+    }
+}
+
+void render(const race::Game* game) {
+    int cols = 0;
+    int rows = 0;
+    terminal_size(&cols, &rows);
+    if (cols < 30 || rows < 12) {
+        return;
+    }
+
+    std::string frame(static_cast<size_t>(cols) * rows, ' ');
+    const int track_rows = rows - 3;
+    int track_cols = cols / 4;
+    if (track_cols < 5) {
+        track_cols = 5;
+    }
+    if (track_cols > 25) {
+        track_cols = 25;
+    }
+    const int track_left = (cols - track_cols) / 2;
+
+    for (int r = 0; r < track_rows; ++r) {
+        frame[static_cast<size_t>(r) * cols + track_left] = '|';
+        frame[static_cast<size_t>(r) * cols + track_left + track_cols - 1] = '|';
+    }
+    for (int c = track_left; c < track_left + track_cols; ++c) {
+        frame[c] = '=';
+    }
+
+    const auto draw_car = [&](const race::Car* car, char token) {
+        const double progress = race::car_progress(car, game->track);
+        const double offset = car->offset / game->track.width;
+        int r = 1 + static_cast<int>((1.0 - progress) * (track_rows - 2));
+        int c = track_left + 1 + static_cast<int>(offset * (track_cols - 2));
+        if (r < 1) {
+            r = 1;
+        }
+        if (r > track_rows - 1) {
+            r = track_rows - 1;
+        }
+        if (c < track_left + 1) {
+            c = track_left + 1;
+        }
+        if (c > track_left + track_cols - 2) {
+            c = track_left + track_cols - 2;
+        }
+        frame[static_cast<size_t>(r) * cols + c] = token;
+    };
+    draw_car(&game->cpu, 'C');
+    draw_car(&game->player, 'P');
+
+    char hud[128];
+    std::snprintf(hud, sizeof hud, "P %3d%% %4.1f u/s   C %3d%% %4.1f u/s",
+        static_cast<int>(race::game_player_progress(game) * 100.0), race::game_player_speed(game),
+        static_cast<int>(race::game_cpu_progress(game) * 100.0), race::game_cpu_speed(game));
+    write_row(frame, cols, rows - 3, hud);
+    write_row(frame, cols, rows - 2, "W/Up accelerate  S/Down brake  A,D/Left,Right steer  R restart  Q quit");
+
+    const char* status = "Go!";
+    if (game->status == race::status_player_wins) {
+        status = "Player wins! Press R to restart or Q to quit.";
+    } else if (game->status == race::status_cpu_wins) {
+        status = "CPU wins! Press R to restart or Q to quit.";
+    }
+    write_row(frame, cols, rows - 1, status);
+
+    std::string out = "\033[H";
+    for (int r = 0; r < rows; ++r) {
+        out.append(frame, static_cast<size_t>(r) * cols, cols);
+        if (r + 1 < rows) {
+            out += '\n';
+        }
+    }
+    std::fwrite(out.data(), 1, out.size(), stdout);
+    std::fflush(stdout);
 }
 
 }
 
 int main() {
-    race::Game game = race::make_game();
-    Random random{1u};
-
-    std::printf("Race! First to 60 units wins.\n");
-    std::printf("Commands: a = accelerate, b = brake, c = coast\n");
-
-    while (!race::game_finished(&game)) {
-        print_state(&game);
-        std::printf("> ");
-
-        char command = 'c';
-        if (std::scanf(" %c", &command) != 1) {
-            std::fprintf(stderr, "Input closed; simulation stopped.\n");
-            return 1;
-        }
-
-        switch (command) {
-        case 'a':
-            race::game_accelerate(&game);
-            break;
-        case 'b':
-            race::game_brake(&game);
-            break;
-        case 'c':
-            race::game_coast(&game);
-            break;
-        default:
-            std::printf("Unknown command; coasting.\n");
-            race::game_coast(&game);
-            break;
-        }
-
-        race::game_update(&game, next_acceleration(&random));
+    Terminal terminal;
+    if (!terminal.begin()) {
+        std::fprintf(stderr, "Race needs an interactive terminal (TTY).\n");
+        return 1;
     }
 
-    print_state(&game);
-    std::printf("%s wins!\n", race::game_player_wins(&game) ? "Player" : "CPU");
+    race::Game game = race::make_game();
+    using clock = std::chrono::steady_clock;
+    auto last = clock::now();
+    bool quit = false;
+
+    while (!quit) {
+        bool restart = false;
+        if (!poll_input(&game, &quit, &restart)) {
+            break;
+        }
+        if (restart) {
+            race::game_reset(&game);
+        }
+
+        const auto now = clock::now();
+        double dt = std::chrono::duration<double>(now - last).count();
+        last = now;
+        if (dt > 0.05) {
+            dt = 0.05;
+        }
+        race::game_update(&game, dt);
+        render(&game);
+        std::this_thread::sleep_for(std::chrono::milliseconds(8));
+    }
     return 0;
 }

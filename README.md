@@ -1,6 +1,6 @@
 # Race
 
-A small racing game prototype written in C++26, using C++ modules.
+A small C-style racing game prototype written in C++26, using C++ modules and plain structs.
 
 ## Native build
 

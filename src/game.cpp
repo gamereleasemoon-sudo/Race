@@ -5,63 +5,64 @@ import race.track;
 
 export namespace race {
 
-class Game {
-public:
-    constexpr Game()
-        : track_{60.0, 8.0}, player_(track_, 1.8), opponent_(track_, 1.6) {}
-
-    void accelerate() {
-        player_.accelerate();
-    }
-
-    void brake() {
-        player_.brake();
-    }
-
-    void coast() {
-        player_.coast();
-    }
-
-    void update(double opponent_acceleration) {
-        player_.update();
-        opponent_.accelerate(opponent_acceleration);
-        opponent_.update();
-    }
-
-    void reset() {
-        player_.reset();
-        opponent_.reset();
-    }
-
-    bool finished() const {
-        return player_.finished() || opponent_.finished();
-    }
-
-    bool player_wins() const {
-        return player_.finished()
-            && (!opponent_.finished() || player_.progress() >= opponent_.progress());
-    }
-
-    double player_progress() const {
-        return player_.progress();
-    }
-
-    double cpu_progress() const {
-        return opponent_.progress();
-    }
-
-    double player_speed() const {
-        return player_.speed();
-    }
-
-    double cpu_speed() const {
-        return opponent_.speed();
-    }
-
-private:
-    Track track_;
-    Car player_;
-    Car opponent_;
+struct Game {
+    Track track;
+    Car player;
+    Car opponent;
 };
+
+constexpr Game make_game() {
+    const Track track{60.0, 8.0};
+    return Game{track, make_car(track, 1.8), make_car(track, 1.6)};
+}
+
+void game_accelerate(Game* game) {
+    car_accelerate(&game->player, 0.15);
+}
+
+void game_brake(Game* game) {
+    car_brake(&game->player);
+}
+
+void game_coast(Game* game) {
+    car_coast(&game->player);
+}
+
+void game_update(Game* game, double opponent_acceleration) {
+    car_update(&game->player);
+    car_accelerate(&game->opponent, opponent_acceleration);
+    car_update(&game->opponent);
+}
+
+void game_reset(Game* game) {
+    car_reset(&game->player);
+    car_reset(&game->opponent);
+}
+
+bool game_finished(const Game* game) {
+    return car_finished(&game->player) || car_finished(&game->opponent);
+}
+
+bool game_player_wins(const Game* game) {
+    return car_finished(&game->player)
+        && (!car_finished(&game->opponent)
+            || car_progress(&game->player) >= car_progress(&game->opponent));
+}
+
+double game_player_progress(const Game* game) {
+    return car_progress(&game->player);
+}
+
+double game_cpu_progress(const Game* game) {
+    return car_progress(&game->opponent);
+}
+
+double game_player_speed(const Game* game) {
+    return car_speed(&game->player);
+}
+
+double game_cpu_speed(const Game* game) {
+    return car_speed(&game->opponent);
+}
 
 }

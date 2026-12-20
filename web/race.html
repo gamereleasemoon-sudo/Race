@@ -3,13 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Race</title>
+  <title>Race — top-down 2D</title>
   <style>
-    body { font-family: sans-serif; max-width: 30rem; margin: 1.5rem auto; padding: 0 1rem; }
-    canvas { display: block; width: 100%; max-width: 480px; border: 2px solid #333; }
-    #hud { display: flex; justify-content: space-between; font-weight: bold; margin: 0.5rem 0; }
-    #status { font-weight: bold; min-height: 1.4em; }
-    .keys { color: #555; font-size: 0.9rem; }
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; max-width: 1000px; margin: 0 auto; padding: 0.75rem; background: #101713; color: #f3f5ef; }
+    h1 { margin: 0 0 0.5rem; font-size: clamp(1.5rem, 5vw, 2rem); }
+    canvas { display: block; width: 100%; height: auto; border: 2px solid #53634f; border-radius: 6px; background: #183d22; touch-action: none; }
+    #hud { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; font-weight: 700; margin: 0.75rem 0; font-size: clamp(0.85rem, 3vw, 1rem); }
+    #player-hud { color: #78bfff; }
+    #cpu-hud { color: #ff8c7a; }
+    #status { font-weight: 700; min-height: 1.4em; }
+    .keys, .phone-note { color: #b5c0b1; font-size: 0.95rem; line-height: 1.5; }
+    .phone-note { display: none; }
+    #touch-controls { display: none; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.75rem; }
+    .control-group { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    .control-group button, #restart { min-height: 3.5rem; border: 1px solid #71836d; border-radius: 8px; background: #26372a; color: #f3f5ef; font: inherit; font-weight: 800; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .control-group button:active, #restart:active { background: #3d5942; }
+    #restart { display: block; width: 100%; min-height: 2.75rem; margin-top: 0.75rem; touch-action: manipulation; }
+    @media (pointer: coarse), (max-width: 700px) {
+      body { padding: 0.5rem; }
+      #touch-controls { display: grid; }
+      .phone-note { display: block; }
+      .keys { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -18,9 +35,21 @@
     <span id="player-hud">P: L0 0%</span>
     <span id="cpu-hud">C: L0 0%</span>
   </div>
-  <canvas id="screen" width="480" height="640"></canvas>
-  <p id="status">Loading WebAssembly…</p>
-  <p class="keys">Hold Up/W to accelerate, Down/S to brake, Left/Right or A/D to steer. The road curves — steer to follow it. Grass slows you down. Complete 3 laps to win. R restarts.</p>
+  <canvas id="screen" width="1000" height="700"></canvas>
+  <p id="status" aria-live="polite">Loading WebAssembly…</p>
+  <p class="keys">Hold Up/W to accelerate, Down/S to brake, Left/Right or A/D to steer. Follow the closed circuit, stay off the grass, and complete 3 laps. R restarts.</p>
+  <div id="touch-controls" aria-label="Touch controls">
+    <div class="control-group" aria-label="Steering">
+      <button type="button" data-key="ArrowLeft" aria-label="Steer left">◀ Left</button>
+      <button type="button" data-key="ArrowRight" aria-label="Steer right">Right ▶</button>
+    </div>
+    <div class="control-group" aria-label="Pedals">
+      <button type="button" data-key="ArrowDown" aria-label="Brake">Brake</button>
+      <button type="button" data-key="ArrowUp" aria-label="Accelerate">Go</button>
+    </div>
+  </div>
+  <button id="restart" type="button">Restart race</button>
+  <p class="phone-note">Hold Go and use Left/Right to steer. Hold Brake to slow down. Rotate your phone sideways for a larger track.</p>
   <script>
     const canvas = document.querySelector('#screen');
     const ctx = canvas.getContext('2d');
@@ -36,13 +65,23 @@
       ArrowRight: RIGHT, KeyD: RIGHT,
     };
     const held = new Set();
+    const touchHeld = new Map();
     let race = null;
-    let trackLength = 500, trackWidth = 4, trackAmplitude = 3, totalLaps = 3;
+    let trackPoints = [];
+    let trackWidth = 104;
+    let totalLaps = 3;
+
+    function restartRace() {
+      if (!race) return;
+      held.clear();
+      touchHeld.clear();
+      race.exports.race_init();
+      status.textContent = 'Go!';
+    }
 
     addEventListener('keydown', event => {
-      if (event.code === 'KeyR' && race) {
-        race.exports.race_init();
-        status.textContent = 'Go!';
+      if (event.code === 'KeyR') {
+        restartRace();
         return;
       }
       if (keyMap[event.code]) {
@@ -51,109 +90,148 @@
       }
     });
     addEventListener('keyup', event => held.delete(event.code));
+    addEventListener('blur', () => {
+      held.clear();
+      touchHeld.clear();
+    });
+
+    document.querySelector('#restart').addEventListener('click', restartRace);
+    document.querySelectorAll('[data-key]').forEach(button => {
+      const code = button.dataset.key;
+      const release = event => {
+        event.preventDefault();
+        touchHeld.delete(event.pointerId);
+      };
+      button.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        touchHeld.set(event.pointerId, code);
+        button.setPointerCapture(event.pointerId);
+      });
+      button.addEventListener('pointerup', release);
+      button.addEventListener('pointercancel', release);
+      button.addEventListener('pointerleave', release);
+    });
 
     function inputMask() {
       let mask = 0;
       held.forEach(code => { mask |= keyMap[code] || 0; });
+      touchHeld.forEach(code => { mask |= keyMap[code] || 0; });
       return mask;
     }
 
-    let prevPlayerOffset = 0, prevCpuOffset = 0;
+    function traceTrack() {
+      ctx.beginPath();
+      trackPoints.forEach((point, index) => {
+        if (index === 0) ctx.moveTo(point.x, point.y);
+        else ctx.lineTo(point.x, point.y);
+      });
+      ctx.closePath();
+    }
 
-    function drawCar(x, y, body, roof, rotation) {
+    function drawTrack() {
+      ctx.fillStyle = '#183d22';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (trackPoints.length === 0) return;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      traceTrack();
+      ctx.strokeStyle = '#263b2a';
+      ctx.lineWidth = trackWidth + 16;
+      ctx.stroke();
+      traceTrack();
+      ctx.strokeStyle = '#e8e4d8';
+      ctx.lineWidth = trackWidth + 5;
+      ctx.stroke();
+      traceTrack();
+      ctx.strokeStyle = '#646871';
+      ctx.lineWidth = trackWidth;
+      ctx.stroke();
+      traceTrack();
+      ctx.strokeStyle = '#c7cbd0';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([18, 18]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function drawFinish() {
+      if (trackPoints.length < 2) return;
+      const start = trackPoints[0];
+      const previous = trackPoints[trackPoints.length - 1];
+      const next = trackPoints[1];
+      const tangent = { x: next.x - previous.x, y: next.y - previous.y };
+      const length = Math.hypot(tangent.x, tangent.y) || 1;
+      tangent.x /= length;
+      tangent.y /= length;
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(rotation);
-      ctx.fillStyle = body;
-      ctx.fillRect(-12, -18, 24, 36);
-      ctx.fillStyle = roof;
-      ctx.fillRect(-8, -8, 16, 12);
+      ctx.translate(start.x, start.y);
+      ctx.rotate(Math.atan2(tangent.y, tangent.x));
+      const squares = 12;
+      const squareWidth = trackWidth / squares;
+      for (let i = 0; i < squares; i++) {
+        for (let j = 0; j < 2; j++) {
+          ctx.fillStyle = (i + j) % 2 ? '#111' : '#fff';
+          ctx.fillRect(-5 + j * 5, -trackWidth / 2 + i * squareWidth, 5, squareWidth + 0.5);
+        }
+      }
       ctx.restore();
     }
 
+    function drawCar(car, body, roof) {
+      ctx.save();
+      ctx.translate(car.x, car.y);
+      ctx.rotate(car.heading);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      ctx.fillRect(-14, -8, 30, 20);
+      ctx.fillStyle = body;
+      ctx.fillRect(-15, -9, 30, 18);
+      ctx.fillStyle = roof;
+      ctx.fillRect(-5, -7, 12, 14);
+      ctx.fillStyle = '#f7e8a4';
+      ctx.fillRect(11, -7, 3, 4);
+      ctx.fillRect(11, 3, 3, 4);
+      ctx.fillStyle = '#151515';
+      ctx.fillRect(-12, -11, 7, 3);
+      ctx.fillRect(5, -11, 7, 3);
+      ctx.fillRect(-12, 8, 7, 3);
+      ctx.fillRect(5, 8, 7, 3);
+      ctx.restore();
+    }
+
+    function readCar(name) {
+      return {
+        x: race.exports[`race_${name}_x`](),
+        y: race.exports[`race_${name}_y`](),
+        heading: race.exports[`race_${name}_heading`](),
+        speed: race.exports[`race_${name}_speed`](),
+        lap: race.exports[`race_${name}_lap`](),
+        progress: race.exports[`race_${name}_progress`](),
+      };
+    }
+
     function render() {
-      const W = canvas.width, H = canvas.height;
-      const trackW = 260;
-      const trackX = (W - trackW) / 2;
-      const halfRange = trackAmplitude + trackWidth / 2;
-      const sx = worldX => trackX + (worldX + halfRange) / (2 * halfRange) * trackW;
-      const progressAtY = y => Math.min(1, Math.max(0, (H - 30 - y) / (H - 70)));
-      const centerAt = p => race.exports.race_track_center(p * trackLength);
-
-      ctx.fillStyle = '#1d3a1d';
-      ctx.fillRect(0, 0, W, H);
-
-      ctx.beginPath();
-      for (let y = 0; y <= H; y += 8) {
-        const x = sx(centerAt(progressAtY(y)) - trackWidth / 2);
-        if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      for (let y = H; y >= 0; y -= 8) {
-        ctx.lineTo(sx(centerAt(progressAtY(y)) + trackWidth / 2), y);
-      }
-      ctx.closePath();
-      ctx.fillStyle = '#555';
-      ctx.fill();
-
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 3;
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        for (let y = 0; y <= H; y += 8) {
-          const x = sx(centerAt(progressAtY(y)) + side * trackWidth / 2);
-          if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-      }
-
-      ctx.strokeStyle = '#ccc';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([12, 12]);
-      ctx.beginPath();
-      for (let y = 0; y <= H; y += 8) {
-        const x = sx(centerAt(progressAtY(y)));
-        if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      const finishCenter = centerAt(1);
-      const finishLeft = sx(finishCenter - trackWidth / 2);
-      const finishW = sx(finishCenter + trackWidth / 2) - finishLeft;
-      for (let i = 0; i < 10; i++) {
-        for (let j = 0; j < 2; j++) {
-          ctx.fillStyle = (i + j) % 2 ? '#000' : '#fff';
-          ctx.fillRect(finishLeft + i * finishW / 10, j * 10, finishW / 10, 10);
-        }
-      }
-
       if (!race) return;
-      const toY = p => H - 30 - p * (H - 70);
-      const cpuOffset = race.exports.race_cpu_offset();
-      const playerOffset = race.exports.race_player_offset();
-      const cpuRotation = (cpuOffset - prevCpuOffset) * 0.3;
-      const playerRotation = (playerOffset - prevPlayerOffset) * 0.3;
-      prevCpuOffset = cpuOffset;
-      prevPlayerOffset = playerOffset;
-      drawCar(sx(cpuOffset), toY(race.exports.race_cpu_progress()), '#c0392b', '#7b1d14', cpuRotation);
-      drawCar(sx(playerOffset), toY(race.exports.race_player_progress()), '#2980b9', '#1a5276', playerRotation);
+      drawTrack();
+      drawFinish();
+      const player = readCar('player');
+      const cpu = readCar('cpu');
+      drawCar(cpu, '#d94b3d', '#7d211d');
+      drawCar(player, '#3288d4', '#17547f');
+      playerHud.textContent = `P: L${player.lap}/${totalLaps} ${Math.round(player.progress * 100)}% · ${Math.round(player.speed)}`;
+      cpuHud.textContent = `C: L${cpu.lap}/${totalLaps} ${Math.round(cpu.progress * 100)}% · ${Math.round(cpu.speed)}`;
+    }
 
-      playerHud.textContent = `P: L${race.exports.race_player_lap()} ${Math.round(race.exports.race_player_progress() * 100)}%`;
-      cpuHud.textContent = `C: L${race.exports.race_cpu_lap()} ${Math.round(race.exports.race_cpu_progress() * 100)}%`;
+    function showStatus(result) {
+      if (result === 1) status.textContent = 'Player wins! Restart to play again.';
+      else if (result === 2) status.textContent = 'CPU wins! Restart to play again.';
+      else status.textContent = 'Go!';
     }
 
     let last = performance.now();
     function frame(now) {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
-      if (race) {
-        const result = race.exports.race_step(inputMask(), dt);
-        if (result === 1) {
-          status.textContent = 'Player wins! Press R to restart.';
-        } else if (result === 2) {
-          status.textContent = 'CPU wins! Press R to restart.';
-        }
-      }
+      if (race) showStatus(race.exports.race_step(inputMask(), dt));
       render();
       requestAnimationFrame(frame);
     }
@@ -165,9 +243,12 @@
       const { instance } = await WebAssembly.instantiate(bytes, {});
       race = instance;
       race.exports.race_init();
-      trackLength = race.exports.race_track_length();
+      const pointCount = race.exports.race_track_point_count();
+      trackPoints = Array.from({ length: pointCount }, (_, index) => ({
+        x: race.exports.race_track_x(index),
+        y: race.exports.race_track_y(index),
+      }));
       trackWidth = race.exports.race_track_width();
-      trackAmplitude = race.exports.race_track_amplitude();
       totalLaps = race.exports.race_total_laps();
       status.textContent = 'Go!';
       requestAnimationFrame(frame);

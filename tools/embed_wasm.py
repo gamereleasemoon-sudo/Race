@@ -7,7 +7,11 @@ import sys
 
 root = Path(__file__).resolve().parent.parent
 template_path = root / "web" / "race.html"
-wasm_path = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "build" / "wasm" / "race.wasm"
+wasm_path = (
+    Path(sys.argv[1])
+    if len(sys.argv) > 1
+    else root / "target" / "wasm32-unknown-unknown" / "release" / "race.wasm"
+)
 output_path = root / "build" / "wasm" / "race-embedded.html"
 
 template = template_path.read_text(encoding="utf-8")

@@ -12,9 +12,9 @@ The game logic is a dependency-free Rust core in `src/`:
 - `src/car.rs` — x/y movement, speed, heading-based steering, grass drag, and lap progress.
 - `src/game.rs` — player input, CPU steering, race status, and winning.
 - `src/wasm.rs` — the raw WebAssembly API used by the browser host.
-- `web/race.html` — canvas rendering and keyboard input. Cars are drawn at their real x/y
-  position and rotated by their heading; the track is a closed road rather than a scrolling
-  strip.
+- `web/race.html` — responsive canvas rendering with keyboard and multi-touch input. Cars are
+  drawn at their real x/y position and rotated by their heading; the track is a closed road
+  rather than a scrolling strip.
 
 The same core can be tested natively with Cargo. The browser build uses the Rust Wasm target
 and no third-party packages or JavaScript game engine.
@@ -47,7 +47,9 @@ This creates `build/wasm/race.wasm`, `build/wasm/race.html`, and the self-contai
 - Up/W: accelerate.
 - Down/S: brake.
 - Left/Right or A/D: steer; the car turns according to its speed and heading.
-- R: restart the race.
+- R or the Restart race button: restart the race.
+- On phones and narrow screens, hold **Go** and use **Left/Right** to steer; **Brake** slows the
+  car. The controls support simultaneous touches. Rotate the phone sideways for a larger view.
 - The circuit is a closed loop with real bends. The white edges mark the road and the grass
   outside them slows cars down.
 - Both cars start side by side at the checkered finish line. The CPU follows the circuit and
